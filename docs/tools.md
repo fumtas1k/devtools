@@ -70,6 +70,8 @@ ULID の生成は [ulidx](https://github.com/perry-mitchell/ulidx) パッケー�
 
 [Web Crypto API](https://www.w3.org/TR/webcrypto-1/#sha) の `digest` で、UTF-8のテキストまたはファイルのバイト列からSHA-256（初期値）・SHA-384・SHA-512を求める。出力は小文字16進数で順に64・96・128桁。方式変更は元の入力を保持する。ストリーミング非対応のため、ファイルは読込前に32 MiB以下に制限する。永続保存・外部送信なし。
 
+MD5（互換用）は `@noble/hashes/legacy.js` で計算し、小文字16進数32桁を返す。大きな入力は512 KiBごとに処理し、チャンクの間にブラウザへ制御を戻す。旧チェックサムとの照合専用で、[RFC 6151](https://www.rfc-editor.org/rfc/rfc6151.html) に従い、署名や改ざん検知には使わない。
+
 ### UUID 生成
 
 #### 仕組み・アルゴリズム
