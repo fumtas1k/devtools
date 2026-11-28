@@ -16,5 +16,12 @@ const tool = tools.find((item) => item.slug === 'hash-calculator')!;
     <p class="tool-info-body">
       計算はブラウザ内で行い、入力・結果の送信や保存はしません。これらのハッシュ方式をそのままパスワードの保存には使えません。
     </p>
+    <p class="tool-info-body mt-3">
+      <a
+        class="text-link hit-area inline-block"
+        href={`${import.meta.env.BASE_URL.replace(/\/$/, '')}/licenses/noble-hashes.txt`}
+        >MD5のライセンス（MIT）</a
+      >
+    </p>
   </ToolInfoSection>
 </ToolLayout>

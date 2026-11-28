@@ -76,7 +76,7 @@
 | `typescript`                | TypeScript コンパイラ（devDependency）                                                                             | 開発ツール共通                           |
 | `@playwright/test`          | E2Eリグレッションテスト（devDependency）                                                                           | 開発ツール共通                           |
 | `@vitest/coverage-v8`       | テストカバレッジ測定（devDependency）                                                                              | 開発ツール共通                           |
-| `@noble/hashes`             | jsdom の推移依存が要求する optional peer を解決（devDependency）                                                   | DOM テスト                               |
+| `@noble/hashes`             | MD5 をブラウザ内で計算。DOM テストの optional peer も満たす                                                        | ハッシュ生成・DOM テスト                 |
 | `github-slugger`            | `docs/tools.md` の目次アンカー検証（devDependency）                                                                | meta テスト                              |
 | `lint-staged`               | コミット時の自動フォーマット (devDependency)                                                                       | 開発ツール共通                           |
 | `eslint`                    | button type 漏れ検出の lint 本体（devDependency / #569）                                                           | 開発ツール共通                           |
@@ -256,7 +256,7 @@ devtools/
         ├── qr-reader.ts
         ├── qr-ticket.ts
         ├── qrcode.ts
-        ├── sha2.ts
+        ├── hash-calculator.ts
         ├── uuid-v7.ts
         └── __tests__/
             ├── base64.test.ts
@@ -332,7 +332,7 @@ devtools/
 | 4   | TOTP/HOTP ジェネレータ     | `totp-hotp`           | TOTP（RFC 6238）・HOTP（RFC 4226）のワンタイムコードを生成・検証。シークレット鍵はブラウザ外に送信しない                                                                    |
 | 28  | CSR・鍵ペアジェネレータ    | `csr-generator`       | RSA（2048/3072/4096 bit）/ ECDSA（P-256/P-384/P-521）の鍵ペアを生成し PKCS#10 CSR を出力。Subject DN・SAN 設定対応。既存 CSR の解析・署名検証にも対応。全処理ブラウザ内完結 |
 | 29  | 日本語ダミー個人データ生成 | `dummy-personal-data` | 日本人の氏名（漢字＋フリガナ整合）・性別・生年月日・年齢・郵便番号・住所・固定電話・携帯・メールの架空データを指定件数生成し CSV/JSON で出力。全処理ブラウザ内完結          |
-| 38  | ハッシュ生成               | `hash-calculator`     | テキスト・ファイルのSHA-256・SHA-384・SHA-512を計算、コピー。ブラウザ内で完結                                                                                               |
+| 38  | ハッシュ生成               | `hash-calculator`     | テキスト・ファイルのSHA-256・SHA-384・SHA-512・MD5を計算、コピー。ブラウザ内で完結                                                                                          |
 
 ### カテゴリ B: コード・バーコードツール（`code`）
 
@@ -1475,7 +1475,8 @@ SQL のプレースホルダにJSON形式のパラメータを埋め込み、人
 ### 5.37 ハッシュ生成（`hash-calculator`）
 
 - テキストはUTF-8として計算（最大100万UTF-16コード単位、空入力可）。ファイルは元のバイト列のまま計算（1件、最大32 MiB）。
-- SHA-256（初期値）・SHA-384・SHA-512から選択し、結果を小文字16進数で表示・コピーできる。方式変更は入力を保持し、古い結果を破棄する。
+- SHA-256（初期値）・SHA-384・SHA-512・MD5（互換用）から選択し、結果を小文字16進数で表示・コピーできる。方式変更は入力を保持し、古い結果を破棄する。
+- MD5は旧チェックサムとの照合専用。署名・改ざん検知・パスワード保存には使わない。
 - 外部送信・永続保存はしない。
 
 ## 6. 各ツール共通仕様

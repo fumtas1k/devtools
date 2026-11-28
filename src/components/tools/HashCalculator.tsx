@@ -7,7 +7,7 @@ import { InputField } from '@/components/ui/InputField';
 import { OutputField } from '@/components/ui/OutputField';
 import { ToggleGroup } from '@/components/ui/ToggleGroup';
 import { Select } from '@/components/ui/Select';
-import { SHA2_ALGORITHMS, hashBytes, hashFile, type Sha2Algorithm } from '@/utils/sha2';
+import { HASH_ALGORITHMS, hashBytes, hashFile, type HashAlgorithm } from '@/utils/hash-calculator';
 
 type Mode = 'text' | 'file';
 const options: { value: Mode; label: string }[] = [
@@ -15,11 +15,14 @@ const options: { value: Mode; label: string }[] = [
   { value: 'file', label: 'ファイル' },
 ];
 
-const algorithmOptions = SHA2_ALGORITHMS.map((value) => ({ value, label: value }));
+const algorithmOptions = HASH_ALGORITHMS.map((value) => ({
+  value,
+  label: value === 'MD5' ? 'MD5（互換用）' : value,
+}));
 
 export function HashCalculator() {
   const [mode, setMode] = useState<Mode>('text');
-  const [algorithm, setAlgorithm] = useState<Sha2Algorithm>('SHA-256');
+  const [algorithm, setAlgorithm] = useState<HashAlgorithm>('SHA-256');
   const [text, setText] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [result, setResult] = useState('');
@@ -93,6 +96,7 @@ export function HashCalculator() {
         </label>
         <Select
           id="hash-algorithm"
+          ariaDescribedBy={algorithm === 'MD5' ? 'hash-md5-notice' : undefined}
           options={algorithmOptions}
           value={algorithm}
           onChange={(next) => {
@@ -101,6 +105,11 @@ export function HashCalculator() {
             setAlgorithm(next);
           }}
         />
+        {algorithm === 'MD5' && (
+          <p id="hash-md5-notice" className="text-muted">
+            MD5は旧チェックサムとの照合専用です。署名や改ざん検知には使わないでください。
+          </p>
+        )}
       </div>
       {mode === 'text' ? (
         <InputField
