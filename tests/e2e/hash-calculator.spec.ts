@@ -80,48 +80,53 @@ test('方式変更で入力を保持し、計算途中の古い結果を表示�
   });
 });
 
-test('MD5は旧チェックサム照合用としてテキスト・ファイルを外部送信せず計算できる', async ({
-  browser,
-}) => {
-  await withProductionCsp(browser, '/tools/hash-calculator', async (page) => {
-    const requests: string[] = [];
-    const origin = new URL(page.url()).origin;
-    page.on('request', (request) => {
-      // 入力文字の描画に必要なセルフホストのフォントは送信ではない。
-      const url = new URL(request.url());
-      const isLocalFont =
-        request.method() === 'GET' &&
-        request.resourceType() === 'font' &&
-        url.origin === origin &&
-        url.pathname.startsWith('/_astro/') &&
-        url.search === '';
-      if (!isLocalFont) requests.push(request.url());
-    });
-    const algorithm = page.getByRole('combobox', { name: 'ハッシュ方式' });
-    const output = page.getByRole('textbox', { name: 'MD5（16進数）' });
-    const run = page.getByRole('button', { name: 'ハッシュを生成' });
-    const text = ' 日本語🌱\n';
-    const input = page.getByRole('textbox', { name: 'テキスト' });
-    await input.fill(text);
-    await algorithm.selectOption({ label: 'MD5（互換用）' });
-    await expect(algorithm).toHaveAccessibleDescription(/署名や改ざん検知/);
-    await expect(input).toHaveValue(text);
-    await run.click();
-    await expect(output).toHaveValue(createHash('md5').update(text).digest('hex'));
+for (const [variant, reference] of [
+  ['MD5', 'md5'],
+  ['SHA-1', 'sha1'],
+] as const) {
+  test(`${variant}は旧チェックサム照合用としてテキスト・ファイルを外部送信せず計算できる`, async ({
+    browser,
+  }) => {
+    await withProductionCsp(browser, '/tools/hash-calculator', async (page) => {
+      const requests: string[] = [];
+      const origin = new URL(page.url()).origin;
+      page.on('request', (request) => {
+        // 入力文字の描画に必要なセルフホストのフォントは送信ではない。
+        const url = new URL(request.url());
+        const isLocalFont =
+          request.method() === 'GET' &&
+          request.resourceType() === 'font' &&
+          url.origin === origin &&
+          url.pathname.startsWith('/_astro/') &&
+          url.search === '';
+        if (!isLocalFont) requests.push(request.url());
+      });
+      const algorithm = page.getByRole('combobox', { name: 'ハッシュ方式' });
+      const output = page.getByRole('textbox', { name: `${variant}（16進数）` });
+      const run = page.getByRole('button', { name: 'ハッシュを生成' });
+      const text = ' 日本語🌱\n';
+      const input = page.getByRole('textbox', { name: 'テキスト' });
+      await input.fill(text);
+      await algorithm.selectOption({ label: `${variant}（互換用）` });
+      await expect(algorithm).toHaveAccessibleDescription(/署名や改ざん検知/);
+      await expect(input).toHaveValue(text);
+      await run.click();
+      await expect(output).toHaveValue(createHash(reference).update(text).digest('hex'));
 
-    await page.getByRole('button', { name: 'ファイル', exact: true }).click();
-    const buffer = Buffer.from([255, 0, 13, 10]);
-    await page.getByLabel('ファイルを選択').setInputFiles({
-      name: 'test.bin',
-      mimeType: 'application/octet-stream',
-      buffer,
+      await page.getByRole('button', { name: 'ファイル', exact: true }).click();
+      const buffer = Buffer.from([255, 0, 13, 10]);
+      await page.getByLabel('ファイルを選択').setInputFiles({
+        name: 'test.bin',
+        mimeType: 'application/octet-stream',
+        buffer,
+      });
+      await run.click();
+      await expect(output).toHaveValue(createHash(reference).update(buffer).digest('hex'));
+      await algorithm.selectOption('SHA-256');
+      await expect(page.getByText('test.bin', { exact: true })).toBeVisible();
+      await expect(algorithm).not.toHaveAccessibleDescription(/署名や改ざん検知/);
+      await expect(page.getByRole('textbox', { name: 'SHA-256（16進数）' })).toHaveValue('');
+      expect(requests).toEqual([]);
     });
-    await run.click();
-    await expect(output).toHaveValue(createHash('md5').update(buffer).digest('hex'));
-    await algorithm.selectOption('SHA-256');
-    await expect(page.getByText('test.bin', { exact: true })).toBeVisible();
-    await expect(algorithm).not.toHaveAccessibleDescription(/署名や改ざん検知/);
-    await expect(page.getByRole('textbox', { name: 'SHA-256（16進数）' })).toHaveValue('');
-    expect(requests).toEqual([]);
   });
-});
+}

@@ -7,7 +7,13 @@ import { InputField } from '@/components/ui/InputField';
 import { OutputField } from '@/components/ui/OutputField';
 import { ToggleGroup } from '@/components/ui/ToggleGroup';
 import { Select } from '@/components/ui/Select';
-import { HASH_ALGORITHMS, hashBytes, hashFile, type HashAlgorithm } from '@/utils/hash-calculator';
+import {
+  HASH_ALGORITHMS,
+  LEGACY_HASH_ALGORITHMS,
+  hashBytes,
+  hashFile,
+  type HashAlgorithm,
+} from '@/utils/hash-calculator';
 
 type Mode = 'text' | 'file';
 const options: { value: Mode; label: string }[] = [
@@ -15,9 +21,10 @@ const options: { value: Mode; label: string }[] = [
   { value: 'file', label: 'ファイル' },
 ];
 
+const legacyAlgorithms = new Set<HashAlgorithm>(LEGACY_HASH_ALGORITHMS);
 const algorithmOptions = HASH_ALGORITHMS.map((value) => ({
   value,
-  label: value === 'MD5' ? 'MD5（互換用）' : value,
+  label: legacyAlgorithms.has(value) ? `${value}（互換用）` : value,
 }));
 
 export function HashCalculator() {
@@ -28,6 +35,7 @@ export function HashCalculator() {
   const [result, setResult] = useState('');
   const [error, setError] = useState('');
   const [running, setRunning] = useState(false);
+  const isLegacy = legacyAlgorithms.has(algorithm);
   const revision = useRef(0);
   const inFlight = useRef(false);
 
@@ -96,7 +104,7 @@ export function HashCalculator() {
         </label>
         <Select
           id="hash-algorithm"
-          ariaDescribedBy={algorithm === 'MD5' ? 'hash-md5-notice' : undefined}
+          ariaDescribedBy={isLegacy ? 'hash-legacy-notice' : undefined}
           options={algorithmOptions}
           value={algorithm}
           onChange={(next) => {
@@ -105,9 +113,9 @@ export function HashCalculator() {
             setAlgorithm(next);
           }}
         />
-        {algorithm === 'MD5' && (
-          <p id="hash-md5-notice" className="text-muted">
-            MD5は旧チェックサムとの照合専用です。署名や改ざん検知には使わないでください。
+        {isLegacy && (
+          <p id="hash-legacy-notice" className="text-muted">
+            {algorithm}は旧チェックサムとの照合専用です。署名や改ざん検知には使わないでください。
           </p>
         )}
       </div>
