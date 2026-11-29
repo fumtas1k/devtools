@@ -17,6 +17,13 @@ describe('ハッシュ生成', () => {
     expect(await hashFile(algorithm, new Blob([bytes]))).toBe(expected);
   });
 
+  it('SHA-1でabcの既知値を返す', async () => {
+    expect(HASH_ALGORITHMS).toContain('SHA-1');
+    expect(await hashBytes('SHA-1', new TextEncoder().encode('abc'))).toBe(
+      'a9993e364706816aba3e25717850c26c9cd0d89d'
+    );
+  });
+
   it('MD5で空入力と部分ビューの既知値を返す', async () => {
     expect(await hashBytes('MD5', new Uint8Array())).toBe('d41d8cd98f00b204e9800998ecf8427e');
     const bytes = Uint8Array.of(0xff, 0x61, 0x62, 0x63, 0xff);

@@ -5,7 +5,8 @@ export const MAX_HASH_FILE_BYTES = 32 * 1024 * 1024;
 const MD5_CHUNK_BYTES = 512 * 1024;
 
 const SHA2_ALGORITHMS = ['SHA-256', 'SHA-384', 'SHA-512'] as const;
-export const HASH_ALGORITHMS = [...SHA2_ALGORITHMS, 'MD5'] as const;
+export const LEGACY_HASH_ALGORITHMS = ['SHA-1', 'MD5'] as const;
+export const HASH_ALGORITHMS = [...SHA2_ALGORITHMS, ...LEGACY_HASH_ALGORITHMS] as const;
 export type HashAlgorithm = (typeof HASH_ALGORITHMS)[number];
 
 export async function hashBytes(algorithm: HashAlgorithm, bytes: BufferSource): Promise<string> {
