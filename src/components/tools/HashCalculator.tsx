@@ -4,15 +4,15 @@ import { ClearButton } from '@/components/ui/ClearButton';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';
 import { FileInputButton } from '@/components/ui/FileInputButton';
 import { InputField } from '@/components/ui/InputField';
-import { OutputField } from '@/components/ui/OutputField';
+import { CopyButton } from '@/components/ui/CopyButton';
 import { ToggleGroup } from '@/components/ui/ToggleGroup';
-import { Select } from '@/components/ui/Select';
 import {
-  HASH_ALGORITHMS,
+  SHA2_ALGORITHMS,
   LEGACY_HASH_ALGORITHMS,
   hashBytes,
   hashFile,
   type HashAlgorithm,
+  type HashResults,
 } from '@/utils/hash-calculator';
 
 type Mode = 'text' | 'file';
@@ -21,27 +21,48 @@ const options: { value: Mode; label: string }[] = [
   { value: 'file', label: 'ファイル' },
 ];
 
-const legacyAlgorithms = new Set<HashAlgorithm>(LEGACY_HASH_ALGORITHMS);
-const algorithmOptions = HASH_ALGORITHMS.map((value) => ({
-  value,
-  label: legacyAlgorithms.has(value) ? `${value}（互換用）` : value,
-}));
+function HashRows({
+  algorithms,
+  result,
+}: {
+  algorithms: readonly HashAlgorithm[];
+  result: HashResults;
+}) {
+  return (
+    <dl>
+      {algorithms.map((algorithm) => (
+        <div
+          key={algorithm}
+          className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 border-b border-default py-3 last:border-b-0"
+        >
+          <dt className="body-emphasis">{algorithm}</dt>
+          <dd
+            className="col-span-2 col-start-1 row-start-2 font-mono wrap-anywhere"
+            data-testid={`hash-${algorithm}`}
+          >
+            {result[algorithm]}
+          </dd>
+          <dd className="col-start-2 row-start-1">
+            <CopyButton text={result[algorithm]} ariaLabel={`${algorithm}をコピー`} />
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
 
 export function HashCalculator() {
   const [mode, setMode] = useState<Mode>('text');
-  const [algorithm, setAlgorithm] = useState<HashAlgorithm>('SHA-256');
   const [text, setText] = useState('');
   const [file, setFile] = useState<File | null>(null);
-  const [result, setResult] = useState('');
+  const [result, setResult] = useState<HashResults | null>(null);
   const [error, setError] = useState('');
   const [running, setRunning] = useState(false);
-  const isLegacy = legacyAlgorithms.has(algorithm);
-  const revision = useRef(0);
-  const inFlight = useRef(false);
+  const pending = useRef<AbortController | null>(null);
 
   function invalidate() {
-    revision.current++;
-    setResult('');
+    pending.current?.abort();
+    setResult(null);
     setError('');
   }
 
@@ -57,10 +78,11 @@ export function HashCalculator() {
   }
 
   async function calculate() {
-    if (inFlight.current || (mode === 'file' && !file)) return;
+    if (pending.current || (mode === 'file' && !file)) return;
     invalidate();
-    const started = revision.current;
-    inFlight.current = true;
+    const controller = new AbortController();
+    const { signal } = controller;
+    pending.current = controller;
     setRunning(true);
     try {
       if (mode === 'text' && text.length > 1_000_000) {
@@ -68,11 +90,11 @@ export function HashCalculator() {
       }
       const digest =
         mode === 'file' && file
-          ? await hashFile(algorithm, file)
-          : await hashBytes(algorithm, new TextEncoder().encode(text));
-      if (started === revision.current) setResult(digest);
+          ? await hashFile(file, signal)
+          : await hashBytes(new TextEncoder().encode(text), signal);
+      if (!signal.aborted) setResult(digest);
     } catch (cause) {
-      if (started === revision.current) {
+      if (!signal.aborted) {
         setError(
           cause instanceof RangeError
             ? cause.message
@@ -80,7 +102,7 @@ export function HashCalculator() {
         );
       }
     } finally {
-      inFlight.current = false;
+      pending.current = null;
       setRunning(false);
     }
   }
@@ -98,27 +120,6 @@ export function HashCalculator() {
           }
         }}
       />
-      <div className="max-w-xs space-y-2">
-        <label htmlFor="hash-algorithm" className="body-emphasis text-default">
-          ハッシュ方式
-        </label>
-        <Select
-          id="hash-algorithm"
-          ariaDescribedBy={isLegacy ? 'hash-legacy-notice' : undefined}
-          options={algorithmOptions}
-          value={algorithm}
-          onChange={(next) => {
-            if (next === algorithm) return;
-            invalidate();
-            setAlgorithm(next);
-          }}
-        />
-        {isLegacy && (
-          <p id="hash-legacy-notice" className="text-muted">
-            {algorithm}は旧チェックサムとの照合専用です。署名や改ざん検知には使わないでください。
-          </p>
-        )}
-      </div>
       {mode === 'text' ? (
         <InputField
           id="hash-text"
@@ -163,13 +164,30 @@ export function HashCalculator() {
         <ClearButton onClick={clear} />
       </div>
       {error && <ErrorMessage message={error} />}
-      <OutputField
-        id="hash-result"
-        label={`${algorithm}（16進数）`}
-        value={result}
-        rows={5}
-        resize={false}
-      />
+      <p role="status" className="sr-only">
+        {result ? '5種類のハッシュを生成しました。' : ''}
+      </p>
+      {result && (
+        <section aria-labelledby="hash-results-title" className="space-y-3">
+          <h2 id="hash-results-title" className="body-emphasis">
+            計算結果（16進数）
+          </h2>
+          <HashRows algorithms={SHA2_ALGORITHMS} result={result} />
+          <section
+            aria-labelledby="hash-legacy-title"
+            aria-describedby="hash-legacy-notice"
+            className="rounded-lg bg-subtle p-4"
+          >
+            <h3 id="hash-legacy-title" className="body-emphasis">
+              互換用
+            </h3>
+            <p id="hash-legacy-notice" className="text-muted">
+              SHA-1とMD5は旧チェックサムとの照合専用です。署名や改ざん検知には使わないでください。
+            </p>
+            <HashRows algorithms={LEGACY_HASH_ALGORITHMS} result={result} />
+          </section>
+        </section>
+      )}
     </div>
   );
 }

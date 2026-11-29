@@ -11,7 +11,7 @@ const tool = tools.find((item) => item.slug === 'hash-calculator')!;
   <HashCalculator client:load />
   <ToolInfoSection>
     <p class="tool-info-body">
-      配布元と同じ方式を選び、ハッシュ値を照らし合わせて、ダウンロードしたファイルの内容を確認できます。
+      5種類のハッシュを一度に計算します。配布元が公開した方式と同じ結果を照らし合わせて、ファイルの内容を確認できます。
     </p>
     <p class="tool-info-body">
       計算はブラウザ内で行い、入力・結果の送信や保存はしません。これらのハッシュ方式をそのままパスワードの保存には使えません。
@@ -20,7 +20,7 @@ const tool = tools.find((item) => item.slug === 'hash-calculator')!;
       <a
         class="text-link hit-area inline-block"
         href={`${import.meta.env.BASE_URL.replace(/\/$/, '')}/licenses/noble-hashes.txt`}
-        >MD5のライセンス（MIT）</a
+        >ハッシュ計算ライブラリのライセンス（MIT）</a
       >
     </p>
   </ToolInfoSection>

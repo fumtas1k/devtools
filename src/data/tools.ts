@@ -15,7 +15,7 @@ const toolEntries: Tool[] = [
     slug: 'hash-calculator',
     name: 'ハッシュ生成',
     description:
-      'テキストやファイルのSHA-256・SHA-384・SHA-512・SHA-1・MD5をブラウザ内で計算します',
+      'テキストやファイルのSHA-256・SHA-384・SHA-512・SHA-1・MD5をブラウザ内で一度に計算します',
     category: 'generate',
     yomi: 'はっしゅせいせい',
   },
