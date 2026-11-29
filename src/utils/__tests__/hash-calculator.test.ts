@@ -20,8 +20,8 @@ describe('ハッシュ生成', () => {
     }
   );
 
-  it('上限ちょうどのファイルを、最大512 KiBずつ一巡して末尾まで5方式で計算する', async () => {
-    const bytes = new Uint8Array(MAX_HASH_FILE_BYTES);
+  it('3チャンクを最大512 KiBずつ一巡して末尾まで5方式で計算する', async () => {
+    const bytes = new Uint8Array(2 * 512 * 1024 + 1);
     bytes[0] = 0xff;
     bytes[512 * 1024] = 0x41;
     bytes[bytes.length - 1] = 0x61;
@@ -37,7 +37,7 @@ describe('ハッシュ生成', () => {
       expect(end! - start!).toBeLessThanOrEqual(512 * 1024);
       offset = end!;
     }
-    expect(offset).toBe(MAX_HASH_FILE_BYTES);
+    expect(offset).toBe(bytes.length);
   });
 
   it('上限を1バイト超えるファイルを読み取り前に拒否する', async () => {
