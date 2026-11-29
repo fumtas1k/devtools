@@ -75,7 +75,7 @@
 | `typescript`                | TypeScript コンパイラ（devDependency）                                                                             | 開発ツール共通                           |
 | `@playwright/test`          | E2Eリグレッションテスト（devDependency）                                                                           | 開発ツール共通                           |
 | `@vitest/coverage-v8`       | テストカバレッジ測定（devDependency）                                                                              | 開発ツール共通                           |
-| `@noble/hashes`             | jsdom の推移依存が要求する optional peer を解決（devDependency）                                                   | DOM テスト                               |
+| `@noble/hashes`             | 5種類のハッシュをブラウザ内で逐次計算。DOM テストの optional peer も満たす                                         | ハッシュ生成・DOM テスト                 |
 | `github-slugger`            | `docs/tools.md` の目次アンカー検証（devDependency）                                                                | meta テスト                              |
 | `lint-staged`               | コミット時の自動フォーマット (devDependency)                                                                       | 開発ツール共通                           |
 | `eslint`                    | button type 漏れ検出の lint 本体（devDependency / #569）                                                           | 開発ツール共通                           |
@@ -159,6 +159,7 @@ devtools/
     │   │   └── ToolIcon.astro           # slug → SVG アイコンマッピング
     │   └── tools/
     │       ├── UlidGenerator.tsx
+    │       ├── HashCalculator.tsx
     │       ├── UuidV7Generator.tsx
     │       ├── JwtDecoder.tsx
     │       ├── Base64Codec.tsx
@@ -183,6 +184,7 @@ devtools/
     │   ├── privacy.astro
     │   └── tools/
     │       ├── ulid-generator.astro
+    │       ├── hash-calculator.astro
     │       ├── uuid-v7.astro
     │       ├── jwt-decoder.astro
     │       ├── base64.astro
@@ -253,6 +255,7 @@ devtools/
         ├── qr-reader.ts
         ├── qr-ticket.ts
         ├── qrcode.ts
+        ├── hash-calculator.ts
         ├── uuid-v7.ts
         └── __tests__/
             ├── base64.test.ts
@@ -328,6 +331,7 @@ devtools/
 | 4   | TOTP/HOTP ジェネレータ     | `totp-hotp`           | TOTP（RFC 6238）・HOTP（RFC 4226）のワンタイムコードを生成・検証。シークレット鍵はブラウザ外に送信しない                                                                    |
 | 28  | CSR・鍵ペアジェネレータ    | `csr-generator`       | RSA（2048/3072/4096 bit）/ ECDSA（P-256/P-384/P-521）の鍵ペアを生成し PKCS#10 CSR を出力。Subject DN・SAN 設定対応。既存 CSR の解析・署名検証にも対応。全処理ブラウザ内完結 |
 | 29  | 日本語ダミー個人データ生成 | `dummy-personal-data` | 日本人の氏名（漢字＋フリガナ整合）・性別・生年月日・年齢・郵便番号・住所・固定電話・携帯・メールの架空データを指定件数生成し CSV/JSON で出力。全処理ブラウザ内完結          |
+| 38  | ハッシュ生成               | `hash-calculator`     | テキスト・ファイルのSHA-256・SHA-384・SHA-512・SHA-1・MD5を計算、コピー。ブラウザ内で完結                                                                                   |
 
 ### カテゴリ B: コード・バーコードツール（`code`）
 
@@ -1467,6 +1471,13 @@ SQL のプレースホルダにJSON形式のパラメータを埋め込み、人
 - 入力は各262,144 UTF-16コード単位・128階層まで。重複キーは拒否。差分件数は全件集計し、先頭200件を表示。パス・値は長い場合に省略。
 - 送信・履歴保存なし。JSON Patchの生成・適用は対象外。
 
+### 5.37 ハッシュ生成（`hash-calculator`）
+
+- テキストはUTF-8として計算（最大100万UTF-16コード単位、空入力可）。ファイルは元のバイト列のまま計算（1件、最大32 MiB）。
+- SHA-256・SHA-384・SHA-512・SHA-1（互換用）・MD5（互換用）を一度に計算する。結果は小文字16進数で個別にコピーできる。ファイルは最大512 KiBずつ読み、入力変更・クリアで処理を中断して古い結果を表示しない。
+- SHA-1とMD5は旧チェックサムとの照合専用。署名・改ざん検知・パスワード保存には使わない。
+- 外部送信・永続保存はしない。
+
 ## 6. 各ツール共通仕様
 
 ### 6.1 共通UIパターン
@@ -1649,7 +1660,8 @@ Phase 2 でアクセシビリティ要件（コントラスト比 4.5:1）を満
   - [x] DDL → ER図ジェネレータ（`ddl-er-diagram`）
   - [x] SAMLデコーダ（`saml-decoder`）
   - [x] MCP 設定リスクインスペクタ（`mcp-config-inspector`）
-  - [ ] Diff、パスワード生成、ハッシュ等
+  - [x] ハッシュ生成（`hash-calculator`）
+  - [ ] パスワード生成、その他の候補
 - [ ] 全文検索
 - [ ] お気に入り（localStorage）
 - [ ] OGP画像自動生成

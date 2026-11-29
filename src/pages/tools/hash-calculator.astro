@@ -1,0 +1,27 @@
+---
+import ToolLayout from '@/layouts/ToolLayout.astro';
+import ToolInfoSection from '@/components/ui/ToolInfoSection.astro';
+import { HashCalculator } from '@/components/tools/HashCalculator';
+import { tools } from '@/data/tools';
+
+const tool = tools.find((item) => item.slug === 'hash-calculator')!;
+---
+
+<ToolLayout tool={tool}>
+  <HashCalculator client:load />
+  <ToolInfoSection>
+    <p class="tool-info-body">
+      5種類のハッシュを一度に計算します。配布元が公開した方式と同じ結果を照らし合わせて、ファイルの内容を確認できます。
+    </p>
+    <p class="tool-info-body">
+      計算はブラウザ内で行い、入力・結果の送信や保存はしません。これらのハッシュ方式をそのままパスワードの保存には使えません。
+    </p>
+    <p class="tool-info-body mt-3">
+      <a
+        class="text-link hit-area inline-block"
+        href={`${import.meta.env.BASE_URL.replace(/\/$/, '')}/licenses/noble-hashes.txt`}
+        >ハッシュ計算ライブラリのライセンス（MIT）</a
+      >
+    </p>
+  </ToolInfoSection>
+</ToolLayout>
