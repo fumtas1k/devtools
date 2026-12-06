@@ -374,7 +374,11 @@ test.describe('トップページ カテゴリタブ（production CSP 適用）'
       const page = await context.newPage();
       const guard = await applyProductionCsp(page);
       await page.goto('/');
-      await page.locator('#panel-0 a').first().focus();
+      // SSR にはない inert を待ち、タブ連動の初期化後に実タッチを送る。
+      await expect(page.locator('#panel-1')).toHaveJSProperty('inert', true);
+      const firstLink = page.locator('#panel-0 a').first();
+      await firstLink.focus();
+      await expect(firstLink).toBeFocused();
       const panels = page.locator('#panels');
       const box = (await panels.boundingBox())!;
       const y = Math.min(box.y + 120, 750);
@@ -385,6 +389,10 @@ test.describe('トップページ カテゴリタブ（production CSP 適用）'
         touchPoints: [{ x: 320, y }],
       });
       for (const x of [280, 240, 200, 160, 120, 80]) {
+        // タッチの移動を描画フレームごとに送る。
+        await page.evaluate(
+          () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+        );
         await session.send('Input.dispatchTouchEvent', {
           type: 'touchMove',
           touchPoints: [{ x, y }],
