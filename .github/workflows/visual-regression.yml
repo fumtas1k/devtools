@@ -17,7 +17,7 @@ jobs:
     # #291: Playwright 公式 image でブラウザバイナリ + OS deps を preinstalled 化し、
     # `npx playwright install --with-deps chromium` の 7 分超を撤廃。
     # tag は package.json の `@playwright/test` バージョンと一致させる
-    # (Playwright アップデート時は `mcr.microsoft.com/playwright:vX.Y.Z-noble` も bump)。
+    # (Playwright アップデート時は `mcr.microsoft.com/playwright:vX.Y.Z-noble` のタグと @sha256 の digest を両方 bump。docs/decisions.md [192])。
     container:
       image: mcr.microsoft.com/playwright:v1.65.0-noble@sha256:9beb546099e11f52d62e505537914870e01a67e0e6b00ae41da4775324e73dbe
       options: --user 1001

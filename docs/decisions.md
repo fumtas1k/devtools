@@ -6031,9 +6031,9 @@ SHA-1はMD5と同じ旧チェックサム照合用の表示にする。計算に
 
 **2026-12-12 | ステータス: 採用**
 
-サードパーティ action は SHA 固定済みだったが、`actions/checkout` / `setup-node` / `upload-artifact` / `download-artifact` はメジャータグ参照で、タグの付け替えで任意のコードが CI に入りうる状態だった。公式 action も commit SHA で固定し、`# vX.Y.Z` コメントで版を残す。Dependabot（`github-actions` ecosystem）はこの形式を認識して SHA とコメントを一緒に更新する。
+サードパーティ action と `actions/create-github-app-token` は SHA 固定済みだったが、`actions/checkout` / `setup-node` / `upload-artifact` / `download-artifact` はメジャータグ参照で、タグの付け替えで任意のコードが CI に入りうる状態だった。公式 action も commit SHA で固定し、`# vX.Y.Z` コメントで版を残す。Dependabot（`github-actions` ecosystem）はこの形式を認識して SHA とコメントを一緒に更新する。
 
-`mcr.microsoft.com/playwright` の container image は `vX.Y.Z-noble@sha256:<digest>` の形でタグと manifest list の digest を併記する。タグは読みやすさと Playwright の版の対応のために残し、取得は digest で決まる。Dependabot は workflow の `container.image` を更新しないため、`@playwright/test` を上げるときは 3 つの workflow（`test.yml` / `visual-regression.yml` / `update-visual-baseline.yml`）のタグと digest を手で揃える。digest は `https://mcr.microsoft.com/v2/playwright/manifests/<tag>` の `Docker-Content-Digest` ヘッダで確認できる。
+`mcr.microsoft.com/playwright` の container image は `vX.Y.Z-noble@sha256:<digest>` の形でタグと manifest list の digest を併記する。タグは読みやすさと Playwright の版の対応のために残し、取得は digest で決まる。本リポジトリの Dependabot 設定（`npm` と `github-actions` のみ）では workflow の `container.image` は更新されないため、`@playwright/test` を上げるときは 3 つの workflow（`test.yml` / `visual-regression.yml` / `update-visual-baseline.yml`）のタグと digest を手で揃える。digest は `https://mcr.microsoft.com/v2/playwright/manifests/<tag>` の `Docker-Content-Digest` ヘッダで確認できる。
 
 ### 安全性
 
