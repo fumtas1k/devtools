@@ -4,8 +4,9 @@ on:
   pull_request:
     types: [closed]
 
+# 書き込み権限は push する job にだけ与える（workflow 既定は read）
 permissions:
-  contents: write
+  contents: read
 
 # 複数 PR を一括 close した場合の push 競合を防ぐ。
 # cancel-in-progress: false — cleanup を途中 cancel すると残骸が残るため
@@ -16,7 +17,10 @@ concurrency:
 jobs:
   cleanup:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
+      # 後段の `git push origin gh-pages` が checkout の認証情報を使うため persist-credentials は既定のまま
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: gh-pages から VRT レポートを削除

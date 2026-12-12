@@ -6039,3 +6039,9 @@ SHA-1はMD5と同じ旧チェックサム照合用の表示にする。計算に
 
 - 固定した SHA は各リポジトリの該当リリースタグ（軽量タグ）が指す commit と一致することを `git ls-remote` で確認した。参照先の版は変えていない（メジャータグの現時点の解決先と同じ）
 - 権限・トリガー・secret の扱いは変更しない
+
+## [193] GITHUB_TOKEN の書き込み権限と checkout の認証情報を必要な job に限定
+
+**2026-12-12 | ステータス: 採用**
+
+`vrt-cleanup.yml` と `update-visual-baseline.yml` は workflow 直下で `contents: write` を付けていたため、job が増えると全 job に書き込み権限が渡る。workflow 既定を `contents: read` にし、push する job にだけ job レベルで `contents: write` を付ける。また `actions/checkout` は既定で token を `$RUNNER_TEMP` の認証ファイル（`.git/config` から include）に残し、後続の `npm ci` や build・テストから読める。checkout には `persist-credentials: false` を明示し、push が必要な job は push する step だけで token を URL に明示する（`update-visual-baseline` と `visual-regression-report`。gh-pages の取得は public repo のため認証不要）。例外は npm 系を実行しない `vrt-cleanup` の 1 job だけ。`tests/meta/workflow-token-scope.test.ts` が workflow 直下の write、permissions の宣言漏れ、`persist-credentials` の指定漏れを検知する。
