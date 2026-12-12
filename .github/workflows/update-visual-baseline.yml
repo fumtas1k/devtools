@@ -8,8 +8,9 @@ on:
   # 本 PR merge 後に有効化される。
   workflow_dispatch:
 
+# 書き込み権限は push する job にだけ与える（workflow 既定は read）
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   update-baseline:
@@ -17,6 +18,8 @@ jobs:
     # branch protection 違反を回避し、「baseline 更新は必ず PR ブランチで」を workflow レベルで強制。
     if: github.ref != 'refs/heads/develop' && github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     # #291: Playwright 公式 image でブラウザバイナリ + OS deps を preinstalled 化し、
     # `npx playwright install --with-deps chromium` の 7 分超を撤廃。
     # tag は package.json の `@playwright/test` バージョンと一致させる
@@ -25,10 +28,12 @@ jobs:
       image: mcr.microsoft.com/playwright:v1.65.0-noble
       options: --user 1001
     steps:
+      # npm ci / build / playwright で依存コードが走るため、書き込み token を checkout に残さない。
+      # push は最終 step で token を URL に明示して行う
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.head_ref || github.ref_name }}
-          token: ${{ secrets.GITHUB_TOKEN }}
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
@@ -39,7 +44,7 @@ jobs:
       - name: Secret-like env var の audit (issue #255 I-2)
         # 想定 secret 命名規則 (*_KEY / *_TOKEN / *_SECRET / *_PASSWORD / *_CREDENTIAL) を
         # 持つ env var が baseline 生成 step に流れていないか early-fail check。
-        # 例外: GITHUB_TOKEN は steps[0].with.token で push に必要、RUNNER_* は GH Actions runtime 由来。
+        # 例外: GITHUB_TOKEN は最終 step の push に必要、RUNNER_* は GH Actions runtime 由来。
         # baseline PNG への secret 焼き付き → git 履歴 permanent leak を防ぐ最終防御層。
         # shell: bash を明示 (Playwright container は sh がデフォルト、pipefail は bash 専用)
         shell: bash
@@ -61,13 +66,16 @@ jobs:
       - name: Visual regression baseline を再生成
         run: npx playwright test --project=visual-regression --workers=1 --update-snapshots
       - name: 変更があれば commit & push
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
         run: |
           if [ -n "$(git status --porcelain tests/e2e/visual-regression.spec.ts-snapshots/)" ]; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add tests/e2e/visual-regression.spec.ts-snapshots/
             git commit -m "test(vrt): visual regression baseline を CI Linux runner で再生成"
-            git push
+            git push "https://x-access-token:${GITHUB_TOKEN}@github.com/${{ github.repository }}.git" "HEAD:refs/heads/${BRANCH}"
           else
             echo "baseline 差分なし、commit skip"
           fi

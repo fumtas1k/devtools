@@ -26,6 +26,8 @@ jobs:
       slider-generated: ${{ steps.slider-status.outputs.generated }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@v7
         with:
@@ -100,7 +102,11 @@ jobs:
       pull-requests: write
     runs-on: ubuntu-latest
     steps:
+      # gh-pages への push は REPO_URL で token を明示するので、checkout の認証情報は残さない
+      # （ls-remote / fetch は public repo のため認証不要）
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: テストレポート artifact を download
         uses: actions/download-artifact@v8

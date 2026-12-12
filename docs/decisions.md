@@ -6026,3 +6026,9 @@ SHA-1はMD5と同じ旧チェックサム照合用の表示にする。計算に
 **2026-12-06 | ステータス: 採用 | 関連: Refs #1032**
 
 [077] と [078] の陰性対照は全 PAGES を 1 test で巡回しており、CI の負荷時に 30 秒の test timeout を超えて落ちた。timeout は伸ばさず、PAGES を 6 件以下の均等なチャンクに分け、チャンクごとに 1 test として並列に実行する。チャンク内は 1 context を再利用し、page ごとに context を立てる構造には戻さない。分割が PAGES を漏れなく覆うことは meta test で検証する。
+
+## [192] GITHUB_TOKEN の書き込み権限と checkout の認証情報を必要な job に限定
+
+**2026-12-12 | ステータス: 採用**
+
+`vrt-cleanup.yml` と `update-visual-baseline.yml` は workflow 直下で `contents: write` を付けていたため、job が増えると全 job に書き込み権限が渡る。workflow 既定を `contents: read` にし、push する job にだけ job レベルで `contents: write` を付ける。また `actions/checkout` は既定で token を `$RUNNER_TEMP` の認証ファイル（`.git/config` から include）に残し、後続の `npm ci` や build・テストから読める。checkout には `persist-credentials: false` を明示し、push が必要な job は push する step だけで token を URL に明示する（`update-visual-baseline` と `visual-regression-report`。gh-pages の取得は public repo のため認証不要）。例外は npm 系を実行しない `vrt-cleanup` の 1 job だけ。`tests/meta/workflow-token-scope.test.ts` が workflow 直下の write、permissions の宣言漏れ、`persist-credentials` の指定漏れを検知する。
