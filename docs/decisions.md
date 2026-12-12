@@ -6027,7 +6027,20 @@ SHA-1はMD5と同じ旧チェックサム照合用の表示にする。計算に
 
 [077] と [078] の陰性対照は全 PAGES を 1 test で巡回しており、CI の負荷時に 30 秒の test timeout を超えて落ちた。timeout は伸ばさず、PAGES を 6 件以下の均等なチャンクに分け、チャンクごとに 1 test として並列に実行する。チャンク内は 1 context を再利用し、page ごとに context を立てる構造には戻さない。分割が PAGES を漏れなく覆うことは meta test で検証する。
 
-## [192] GITHUB_TOKEN の書き込み権限と checkout の認証情報を必要な job に限定
+## [192] 公式 action と Playwright の container image を SHA / digest で固定
+
+**2026-12-12 | ステータス: 採用**
+
+サードパーティ action と `actions/create-github-app-token` は SHA 固定済みだったが、`actions/checkout` / `setup-node` / `upload-artifact` / `download-artifact` はメジャータグ参照で、タグの付け替えで任意のコードが CI に入りうる状態だった。公式 action も commit SHA で固定し、`# vX.Y.Z` コメントで版を残す。Dependabot（`github-actions` ecosystem）はこの形式を認識して SHA とコメントを一緒に更新する。
+
+`mcr.microsoft.com/playwright` の container image は `vX.Y.Z-noble@sha256:<digest>` の形でタグと manifest list の digest を併記する。タグは読みやすさと Playwright の版の対応のために残し、取得は digest で決まる。本リポジトリの Dependabot 設定（`npm` と `github-actions` のみ）では workflow の `container.image` は更新されないため、`@playwright/test` を上げるときは 3 つの workflow（`test.yml` / `visual-regression.yml` / `update-visual-baseline.yml`）のタグと digest を手で揃える。digest は `https://mcr.microsoft.com/v2/playwright/manifests/<tag>` の `Docker-Content-Digest` ヘッダで確認できる。
+
+### 安全性
+
+- 固定した SHA は各リポジトリの該当リリースタグ（軽量タグ）が指す commit と一致することを `git ls-remote` で確認した。参照先の版は変えていない（メジャータグの現時点の解決先と同じ）
+- 権限・トリガー・secret の扱いは変更しない
+
+## [193] GITHUB_TOKEN の書き込み権限と checkout の認証情報を必要な job に限定
 
 **2026-12-12 | ステータス: 採用**
 
