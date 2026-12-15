@@ -47,6 +47,7 @@ export function JwtGeneratorTool() {
   const [key, setKey] = useState('');
   const [result, setResult] = useState<JwtSignResult | null>(null);
   const [generatingKey, setGeneratingKey] = useState(false);
+  const [keyGenError, setKeyGenError] = useState<string>();
   // 鍵生成の連打・生成中のクリアやアルゴリズム変更で、古い生成結果をキー欄に入れないための世代番号
   const keyRequestRef = useRef(0);
 
@@ -79,7 +80,8 @@ export function JwtGeneratorTool() {
 
   const token = result?.ok ? result.token : '';
   const publicKeyPem = result?.ok ? (result.publicKeyPem ?? '') : '';
-  const keyError = result && !result.ok && result.field === 'key' ? result.message : undefined;
+  const keyError =
+    keyGenError ?? (result && !result.ok && result.field === 'key' ? result.message : undefined);
 
   const changeAlg = (next: JwtSignAlg) => {
     const header = parseJsonObject(effectiveHeader);
@@ -90,21 +92,29 @@ export function JwtGeneratorTool() {
 
   const generateKey = async (target: JwtSignAlg) => {
     const request = ++keyRequestRef.current;
+    setKeyGenError(undefined);
     if (isHmacAlg(target)) {
       setKey(generateHmacSecret(target));
       setGeneratingKey(false);
       return;
     }
     setGeneratingKey(true);
-    const pem = await generatePrivateKeyPem(target);
-    if (request !== keyRequestRef.current) return;
-    setKey(pem);
-    setGeneratingKey(false);
+    try {
+      const pem = await generatePrivateKeyPem(target);
+      if (request === keyRequestRef.current) setKey(pem);
+    } catch {
+      if (request === keyRequestRef.current) {
+        setKeyGenError('このブラウザでは鍵ペアを生成できませんでした');
+      }
+    } finally {
+      if (request === keyRequestRef.current) setGeneratingKey(false);
+    }
   };
 
   const updateKey = (value: string) => {
     keyRequestRef.current++;
     setGeneratingKey(false);
+    setKeyGenError(undefined);
     setKey(value);
   };
 
@@ -132,9 +142,9 @@ export function JwtGeneratorTool() {
     updateKey('');
   };
 
-  const announcement = token
-    ? `${alg} でJWTを生成しました。`
-    : (headerError ?? payloadError ?? keyError ?? '');
+  // エラーは各欄の role="alert" が読み上げるので、ここでは生成できたことだけを伝える。
+  // alg は署名が済んだ結果の Header から取り、表示中のトークンと食い違わないようにする
+  const announcement = result?.ok ? `${String(result.header.alg)} でJWTを生成しました。` : '';
 
   return (
     <div className="space-y-6">
@@ -234,7 +244,7 @@ export function JwtGeneratorTool() {
         </div>
       )}
 
-      {(payloadText || key) && (
+      {(payloadText || key || alg !== 'HS256' || headerText !== formatHeader('HS256')) && (
         <div className="flex justify-end">
           <ClearButton onClick={clear} />
         </div>

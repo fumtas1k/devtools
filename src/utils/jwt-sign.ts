@@ -183,6 +183,7 @@ export async function signJwt({
   const signAlgorithm =
     params.name === 'ECDSA' ? { name: 'ECDSA', hash: params.hash } : { name: params.name };
 
+  let token: string;
   try {
     // ECDSA の署名は Web Crypto が r || s（IEEE P1363）で返し、JWS（RFC 7518 3.4）の形式と一致する
     const signature = await crypto.subtle.sign(
@@ -190,12 +191,21 @@ export async function signJwt({
       imported.key,
       new TextEncoder().encode(signingInput)
     );
-    const token = `${signingInput}.${bytesToBase64Url(new Uint8Array(signature))}`;
-    const publicKeyPem = isHmacAlg(alg) ? undefined : await derivePublicKeyPem(alg, imported.key);
-    return { ok: true, token, header, publicKeyPem };
+    token = `${signingInput}.${bytesToBase64Url(new Uint8Array(signature))}`;
   } catch {
     return { ok: false, field: 'key', message: '署名に失敗しました。キーを確認してください' };
   }
+
+  // 公開鍵の表示は補助情報なので、導出に失敗してもトークンは返す
+  let publicKeyPem: string | undefined;
+  if (!isHmacAlg(alg)) {
+    try {
+      publicKeyPem = await derivePublicKeyPem(alg, imported.key);
+    } catch {
+      publicKeyPem = undefined;
+    }
+  }
+  return { ok: true, token, header, publicKeyPem };
 }
 
 /** RS* / ES* 用の鍵ペアを生成し、秘密鍵を PKCS#8 PEM で返す。 */
