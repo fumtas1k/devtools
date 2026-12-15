@@ -55,6 +55,14 @@ const toolEntries: Tool[] = [
     yomi: 'じょっとでこーだー',
   },
   {
+    slug: 'jwt-generator',
+    name: 'JWT生成',
+    description:
+      'Header・PayloadのJSONとキーからJWTを生成します。HS/RS/ES署名に対応。キーはブラウザ外に送信しません',
+    category: 'generate',
+    yomi: 'じょっとせいせい',
+  },
+  {
     slug: 'ulid-generator',
     name: 'ULID生成',
     description: 'ULIDを一括生成します。タイムスタンプ表示付き',

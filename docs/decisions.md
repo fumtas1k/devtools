@@ -6045,3 +6045,16 @@ SHA-1はMD5と同じ旧チェックサム照合用の表示にする。計算に
 **2026-12-12 | ステータス: 採用**
 
 `vrt-cleanup.yml` と `update-visual-baseline.yml` は workflow 直下で `contents: write` を付けていたため、job が増えると全 job に書き込み権限が渡る。workflow 既定を `contents: read` にし、push する job にだけ job レベルで `contents: write` を付ける。また `actions/checkout` は既定で token を `$RUNNER_TEMP` の認証ファイル（`.git/config` から include）に残し、後続の `npm ci` や build・テストから読める。checkout には `persist-credentials: false` を明示し、push が必要な job は push する step だけで token を URL に明示する（`update-visual-baseline` と `visual-regression-report`。gh-pages の取得は public repo のため認証不要）。例外は npm 系を実行しない `vrt-cleanup` の 1 job だけ。`tests/meta/workflow-token-scope.test.ts` が workflow 直下の write、permissions の宣言漏れ、`persist-credentials` の指定漏れを検知する。
+
+## [194] JWT生成はデコーダーと同じ 9 アルゴリズムを Web Crypto で署名
+
+**2026-12-16 | ステータス: 採用**
+
+JWT デコーダー（閲覧・検証側）の対として、テスト用トークンを作る生成ツールを追加する。署名は Web Crypto API で行い依存を増やさない（`jose` は採用しない）。アルゴリズムはデコーダーの署名検証と同じ HS/RS/ES の 9 種に揃え、`ALG_MAP` を共有して「作れるが検証できない」組み合わせを作らない。`none` は署名のないトークンを手軽に作れてしまうため対象外にする。
+
+- Header の `alg` は選択値で常に置き換え、Header と署名方式が食い違うトークンを作らない
+- 秘密鍵は Web Crypto がそのまま読める PKCS#8 PEM に限る。PKCS#1 / SEC1 の DER 変換を自前で持たず、変換を促すエラーにする
+- RS/ES は秘密鍵から公開鍵を導出して表示し、デコーダーで検証まで試せるようにする
+- シークレット・秘密鍵・生成トークンは送信も保存もしない。デコーダーへのリンクにトークンを載せない（URL・履歴に残さない）
+
+候補 B2-8（`jose-playground`）の JWE・JWKS・alg confusion 実験は含めない。

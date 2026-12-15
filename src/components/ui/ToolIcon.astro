@@ -41,6 +41,13 @@ const attrs = {
   <path d="M7 11V7a5 5 0 0 1 10 0v4" />
 </svg>}
 
+{slug === 'jwt-generator' && <svg {...attrs}>
+  {/* 鍵（署名に使うキー）と、生成されるトークンの 3 区切り */}
+  <circle cx="7" cy="8" r="4" />
+  <path d="M10 10.5 17 17.5m-3-3 2-2m0 5 2-2" />
+  <path d="M4 21h4m3 0h4m3 0h2" />
+</svg>}
+
 {slug === 'hash-calculator' && <svg {...attrs}>
   <path d="M5 9h15M4 15h15M11 4 7 20m10-16-4 16" />
 </svg>}

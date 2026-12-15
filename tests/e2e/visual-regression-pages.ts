@@ -27,6 +27,7 @@ export const PAGES = [
   '/tools/qr-reader',
   '/tools/url-encode',
   '/tools/jwt-decoder',
+  '/tools/jwt-generator',
   '/tools/base64',
   '/tools/json-xml',
   '/tools/json-csv',
