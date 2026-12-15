@@ -1,9 +1,11 @@
+import { verify as nodeVerify } from 'node:crypto';
 import { describe, it, expect } from 'vitest';
 import {
   JWT_SIGN_ALGS,
   buildHeader,
   generateHmacSecret,
   generatePrivateKeyPem,
+  minHmacKeyBytes,
   parseJsonObject,
   signJwt,
   type JwtSignAlg,
@@ -101,6 +103,40 @@ describe('signJwt', () => {
     },
     30_000
   );
+
+  it.each([
+    ['ES256', 'sha256', 64],
+    ['ES384', 'sha384', 96],
+    ['ES512', 'sha512', 132],
+  ] as const)(
+    '%s: 署名は DER ではなく r||s（RFC 7518 3.4）で、Web Crypto 以外の実装でも検証できる',
+    async (alg, hash, length) => {
+      const result = await signJwt({
+        alg,
+        headerText: HEADER,
+        payloadText: PAYLOAD,
+        key: await generatePrivateKeyPem(alg),
+      });
+      if (!result.ok) throw new Error(result.message);
+      const [h, p, sig] = result.token.split('.');
+      const signature = Buffer.from(sig, 'base64url');
+      expect(signature.length).toBe(length);
+      const data = Buffer.from(`${h}.${p}`);
+      const key = { key: result.publicKeyPem!, dsaEncoding: 'ieee-p1363' as const };
+      expect(nodeVerify(hash, data, key, signature)).toBe(true);
+      // 陽性対照: DER 形式として読ませると検証に失敗する
+      expect(
+        nodeVerify(hash, data, { key: result.publicKeyPem!, dsaEncoding: 'der' }, signature)
+      ).toBe(false);
+    },
+    30_000
+  );
+
+  it('minHmacKeyBytes はハッシュ長と同じバイト数を返す', () => {
+    expect(minHmacKeyBytes('HS256')).toBe(32);
+    expect(minHmacKeyBytes('HS384')).toBe(48);
+    expect(minHmacKeyBytes('HS512')).toBe(64);
+  });
 
   it.each(['HS256', 'HS384', 'HS512'] as JwtSignAlg[])(
     '%s: ランダムなシークレットで署名・検証できる',

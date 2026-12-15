@@ -11,6 +11,7 @@ import {
   generateHmacSecret,
   generatePrivateKeyPem,
   isHmacAlg,
+  minHmacKeyBytes,
   parseJsonObject,
   signJwt,
   type JwtSignAlg,
@@ -70,9 +71,19 @@ export function JwtGeneratorTool() {
       return;
     }
     let cancelled = false;
-    signJwt({ alg, headerText: effectiveHeader, payloadText, key }).then((r) => {
-      if (!cancelled) setResult(r);
-    });
+    signJwt({ alg, headerText: effectiveHeader, payloadText, key })
+      .then((r) => {
+        if (!cancelled) setResult(r);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setResult({
+            ok: false,
+            field: 'key',
+            message: '署名に失敗しました。キーを確認してください',
+          });
+        }
+      });
     return () => {
       cancelled = true;
     };
@@ -80,6 +91,9 @@ export function JwtGeneratorTool() {
 
   const token = result?.ok ? result.token : '';
   const publicKeyPem = result?.ok ? (result.publicKeyPem ?? '') : '';
+  const keyBytes = isHmac ? new TextEncoder().encode(key).length : 0;
+  const minKeyBytes = isHmac ? minHmacKeyBytes(alg) : 0;
+  const shortSecret = isHmac && key !== '' && keyBytes < minKeyBytes;
   const keyError =
     keyGenError ?? (result && !result.ok && result.field === 'key' ? result.message : undefined);
 
@@ -122,7 +136,18 @@ export function JwtGeneratorTool() {
     const iat = nowSec();
     setHeaderText(formatHeader(alg));
     setPayloadText(
-      JSON.stringify({ sub: '1234567890', name: 'John Doe', iat, exp: iat + 60 * 60 }, null, 2)
+      JSON.stringify(
+        {
+          iss: 'https://auth.example.com',
+          sub: '1234567890',
+          aud: 'https://api.example.com',
+          name: 'John Doe',
+          iat,
+          exp: iat + 60 * 60,
+        },
+        null,
+        2
+      )
     );
     if (isHmac) updateKey(SAMPLE_SECRET);
     else await generateKey(alg);
@@ -210,7 +235,9 @@ export function JwtGeneratorTool() {
           error={keyError}
           hint={
             isHmac
-              ? 'シークレットは UTF-8 の文字列として扱います'
+              ? shortSecret
+                ? `${alg} では ${minKeyBytes} バイト以上のシークレットが必要です（RFC 7518）。今は ${keyBytes} バイトで、検証側で拒否されることがあります`
+                : 'シークレットは UTF-8 の文字列として扱います'
               : 'キーはブラウザ内だけで使い、外部に送信しません'
           }
           headerRight={

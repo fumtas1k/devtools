@@ -73,6 +73,14 @@ function derToPem(der: ArrayBuffer, label: string): string {
   return `-----BEGIN ${label}-----\n${lines.join('\n')}\n-----END ${label}-----`;
 }
 
+/**
+ * RFC 7518 3.2 が求める HMAC 鍵の最小バイト数（ハッシュ出力長と同じ）。
+ * 署名自体は短い鍵でもできるが、検証側のライブラリが拒否することがある
+ */
+export function minHmacKeyBytes(alg: JwtSignAlg): number {
+  return Number(alg.slice(2)) / 8;
+}
+
 type KeyResult = { ok: true; key: CryptoKey } | { ok: false; message: string };
 
 function curveHint(alg: JwtSignAlg): string {
@@ -84,14 +92,18 @@ async function importSigningKey(alg: JwtSignAlg, keyText: string): Promise<KeyRe
   const params = ALG_MAP[alg];
   if (params.name === 'HMAC') {
     if (keyText === '') return { ok: false, message: 'シークレットを入力してください' };
-    const key = await crypto.subtle.importKey(
-      'raw',
-      new TextEncoder().encode(keyText),
-      { name: 'HMAC', hash: params.hash },
-      false,
-      ['sign']
-    );
-    return { ok: true, key };
+    try {
+      const key = await crypto.subtle.importKey(
+        'raw',
+        new TextEncoder().encode(keyText),
+        { name: 'HMAC', hash: params.hash },
+        false,
+        ['sign']
+      );
+      return { ok: true, key };
+    } catch {
+      return { ok: false, message: 'このブラウザではシークレットを読み込めませんでした' };
+    }
   }
 
   const trimmed = keyText.trim();
