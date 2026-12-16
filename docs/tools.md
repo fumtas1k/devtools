@@ -13,6 +13,7 @@
   - [ダミーテキスト生成](#ダミーテキスト生成)
   - [TOTP/HOTP ジェネレータ](#totphotp-ジェネレータ)
   - [日本語ダミー個人データ生成](#日本語ダミー個人データ生成)
+  - [JWT生成](#jwt生成)
 - [コード・バーコード](#コードバーコード)
   - [QRコード生成](#qrコード生成)
   - [JANコード生成](#janコード生成)
@@ -172,6 +173,31 @@ UUID v4 / v7 の生成は `uuid` パッケージの `v4()` / `v7()` に委譲す
 - クレジットカード番号・マイナンバー・血液型・会社名は対象外
 - Excel（.xlsx）出力は非対応（`xlsx` / `exceljs` のバンドル増を避けるため。CSV の BOM 付き出力で Excel 互換を確保）
 - **全処理はブラウザ内で完結し、生成データを外部サーバーに送信しない**
+
+### JWT生成
+
+#### 仕組み・アルゴリズム
+
+Header・Payload の JSON をパースし（JSON オブジェクトのみ受け付ける）、それぞれ `JSON.stringify` で 1 行化して base64url エンコードし、`header.payload` を署名入力として Web Crypto API（`crypto.subtle.sign`）で署名する（`src/utils/jwt-sign.ts` の `signJwt`）。入力のたびにブラウザ内で再生成する。
+
+- Header の `alg` は選択したアルゴリズムで置き換え、先頭に置く。アルゴリズムを変えると Header 欄の `alg` も書き換える。それ以外のフィールド（`typ` / `kid` 等）は入力のまま残す。
+- 対応アルゴリズムは JWT デコーダーの署名検証と同じ 9 種（`ALG_MAP` を共有）。HS\* はシークレット文字列を UTF-8 バイト列として HMAC 鍵に、RS\* / ES\* は PKCS#8 秘密鍵 PEM をインポートする。ES\* の署名は Web Crypto が返す `r || s`（IEEE P1363）がそのまま JWS の形式になる。
+- RS\* / ES\* では秘密鍵を JWK に export して公開成分（RSA は `n` / `e`、EC は `crv` / `x` / `y`）を取り出し、公開鍵 PEM（SPKI）を導出して表示する。JWT デコーダーでの検証に使える。
+- 「鍵ペアを生成」は RSA 2048 bit（e = 65537）または選択アルゴリズムの曲線の EC 鍵を生成する。HS\* の「ランダム生成」はハッシュ長と同じバイト数の乱数を base64url 文字列にしたものをシークレットにする。
+- 「iat・exp を設定」は Payload の `iat` に現在時刻、`exp` に 1 時間後を UNIX 時間（秒）で入れる。
+
+#### 準拠仕様・RFC
+
+- JWT（[RFC 7519](https://www.rfc-editor.org/rfc/rfc7519)）/ JWS Compact Serialization（[RFC 7515](https://www.rfc-editor.org/rfc/rfc7515)）/ JWA（[RFC 7518](https://www.rfc-editor.org/rfc/rfc7518) 3.2〜3.4 節）。
+
+#### 制限・エッジケース
+
+- `none` / PS\* / EdDSA と JWE（暗号化）は非対応。
+- 秘密鍵は PKCS#8（`-----BEGIN PRIVATE KEY-----`）のみ。PKCS#1（`RSA PRIVATE KEY`）・SEC1（`EC PRIVATE KEY`）・パスワード付き（`ENCRYPTED PRIVATE KEY`）は変換を促すエラーにする。ES\* は曲線が一致しない鍵（例: ES256 に P-384）を拒否する。
+- Payload は再シリアライズするため、入力の空白・改行は署名対象に含まれない。数値は JavaScript の数値として扱うため、2^53 を超える整数は丸められる。
+- シークレット・秘密鍵・生成したトークンは送信も保存もしない。
+- 鍵長は拒否しない。HS\* のシークレットが RFC 7518 3.2 の下限（ハッシュ長: 32 / 48 / 64 バイト）に満たない場合はヒントで注意するだけで署名する。RS\* の 2048 bit 未満の鍵もそのまま署名する。
+- Header の `crit` / `b64`（RFC 7797）は解釈せず、常に通常の base64url で Payload を符号化する。
 
 ## コード・バーコード
 
