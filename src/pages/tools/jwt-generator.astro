@@ -1,0 +1,29 @@
+---
+import ToolLayout from '@/layouts/ToolLayout.astro';
+import ToolInfoSection from '@/components/ui/ToolInfoSection.astro';
+import { JwtGeneratorTool } from '@/components/tools/JwtGenerator';
+import { tools } from '@/data/tools';
+
+const tool = tools.find((t) => t.slug === 'jwt-generator')!;
+---
+
+<ToolLayout tool={tool}>
+  <JwtGeneratorTool client:load />
+
+  <ToolInfoSection>
+    <p class="tool-info-body">
+      Header・Payload の JSON をそれぞれ Base64URL にエンコードし、選択したアルゴリズムで署名して
+      JWT を作ります。 HS256〜HS512・RS256〜RS512・ES256〜ES512 に対応し、Header の
+      <code class="rounded px-1 font-mono bg-subtle text-sm">alg</code>
+      は選択したアルゴリズムに置き換えます。 RS・ES の秘密鍵は PKCS#8 形式の PEM
+      を使い、対応する公開鍵も表示します。 署名はブラウザの Web Crypto API
+      で行い、シークレットや秘密鍵はサーバーに送信しません。
+    </p>
+    <h3 class="mb-2 mt-4 tool-info-heading">ユースケース</h3>
+    <ul class="list-inside list-disc space-y-1 tool-info-list">
+      <li>API の動作確認用に、任意のクレームを持つテスト用トークンを作りたい</li>
+      <li>期限切れ（exp）や権限違いのトークンでエラー処理を確かめたい</li>
+      <li>生成した鍵ペアで RS・ES 署名の検証手順を試したい</li>
+    </ul>
+  </ToolInfoSection>
+</ToolLayout>

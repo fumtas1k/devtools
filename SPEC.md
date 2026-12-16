@@ -162,6 +162,7 @@ devtools/
     │       ├── HashCalculator.tsx
     │       ├── UuidV7Generator.tsx
     │       ├── JwtDecoder.tsx
+    │       ├── JwtGenerator.tsx
     │       ├── Base64Codec.tsx
     │       ├── DummyText.tsx
     │       ├── DummyPersonalData.tsx
@@ -187,6 +188,7 @@ devtools/
     │       ├── hash-calculator.astro
     │       ├── uuid-v7.astro
     │       ├── jwt-decoder.astro
+    │       ├── jwt-generator.astro
     │       ├── base64.astro
     │       ├── dummy-text.astro
     │       ├── url-encode.astro
@@ -230,6 +232,7 @@ devtools/
         ├── base64url.ts        # base64url 共通ヘルパー（jwt/qr-ticket が利用）
         ├── clipboard.ts
         ├── jwt.ts              # JWT パース・フォーマット関数
+        ├── jwt-sign.ts         # JWT 署名・鍵ペア生成（Web Crypto）
         ├── url-encode.ts       # URLエンコード/デコード関数
         ├── jan-code.ts         # JANコード チェックディジット計算
         ├── gs1-databar.ts      # GTIN-14計算・GS1 AIビルダー
@@ -268,6 +271,7 @@ devtools/
             ├── config-converter/   # json/yaml/toml/dotenv/schema-validator/convert テスト
             ├── sql/                # SQL 整形・埋め込みテスト（format.test.ts / embedParams.test.ts）
             ├── jwt.test.ts
+            ├── jwt-sign.test.ts
             ├── qr-reader.test.ts
             ├── qr-ticket.test.ts
             ├── url-encode.test.ts
@@ -332,6 +336,7 @@ devtools/
 | 28  | CSR・鍵ペアジェネレータ    | `csr-generator`       | RSA（2048/3072/4096 bit）/ ECDSA（P-256/P-384/P-521）の鍵ペアを生成し PKCS#10 CSR を出力。Subject DN・SAN 設定対応。既存 CSR の解析・署名検証にも対応。全処理ブラウザ内完結 |
 | 29  | 日本語ダミー個人データ生成 | `dummy-personal-data` | 日本人の氏名（漢字＋フリガナ整合）・性別・生年月日・年齢・郵便番号・住所・固定電話・携帯・メールの架空データを指定件数生成し CSV/JSON で出力。全処理ブラウザ内完結          |
 | 38  | ハッシュ生成               | `hash-calculator`     | テキスト・ファイルのSHA-256・SHA-384・SHA-512・SHA-1・MD5を計算、コピー。ブラウザ内で完結                                                                                   |
+| 39  | JWT生成                    | `jwt-generator`       | Header・Payload の JSON とキーから JWT を生成。HS/RS/ES の 9 アルゴリズム。RS/ES は鍵ペア生成と公開鍵表示に対応。全処理ブラウザ内完結                                       |
 
 ### カテゴリ B: コード・バーコードツール（`code`）
 
@@ -1478,6 +1483,27 @@ SQL のプレースホルダにJSON形式のパラメータを埋め込み、人
 - SHA-1とMD5は旧チェックサムとの照合専用。署名・改ざん検知・パスワード保存には使わない。
 - 外部送信・永続保存はしない。
 
+### 5.38 JWT生成（`jwt-generator`）
+
+**入力:**
+
+- アルゴリズム（HS256/384/512・RS256/384/512・ES256/384/512、既定 HS256）
+- Header（JSON オブジェクト、既定 `{"alg":"HS256","typ":"JWT"}`）。`alg` は選択値で置き換える
+- Payload（JSON オブジェクト）。「iat・exp を設定（1時間）」で現在時刻と 1 時間後を入れられる
+- シークレットキー（HS*）/ 秘密鍵 PEM・PKCS#8（RS*/ES*）。「ランダム生成」「鍵ペアを生成」で作れる。鍵の種類が変わるアルゴリズム変更ではキー欄を空にする
+
+**出力:**
+
+- 生成した JWT（入力のたびに再生成、コピー可）
+- RS*/ES* は対応する公開鍵 PEM（SPKI、JWT デコーダーでの検証用）
+
+**エラー処理:**
+
+- Header / Payload が JSON オブジェクトでない → 該当欄にエラー
+- PKCS#1 / SEC1 / パスワード付き秘密鍵、PEM でない入力、曲線違いの EC 鍵 → キー欄にエラー
+
+シークレット・秘密鍵・トークンは外部送信・永続保存しない。
+
 ## 6. 各ツール共通仕様
 
 ### 6.1 共通UIパターン
@@ -1661,6 +1687,7 @@ Phase 2 でアクセシビリティ要件（コントラスト比 4.5:1）を満
   - [x] SAMLデコーダ（`saml-decoder`）
   - [x] MCP 設定リスクインスペクタ（`mcp-config-inspector`）
   - [x] ハッシュ生成（`hash-calculator`）
+  - [x] JWT生成（`jwt-generator`）
   - [ ] パスワード生成、その他の候補
 - [ ] 全文検索
 - [ ] お気に入り（localStorage）

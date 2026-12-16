@@ -6026,3 +6026,35 @@ SHA-1はMD5と同じ旧チェックサム照合用の表示にする。計算に
 **2026-12-06 | ステータス: 採用 | 関連: Refs #1032**
 
 [077] と [078] の陰性対照は全 PAGES を 1 test で巡回しており、CI の負荷時に 30 秒の test timeout を超えて落ちた。timeout は伸ばさず、PAGES を 6 件以下の均等なチャンクに分け、チャンクごとに 1 test として並列に実行する。チャンク内は 1 context を再利用し、page ごとに context を立てる構造には戻さない。分割が PAGES を漏れなく覆うことは meta test で検証する。
+
+## [192] 公式 action と Playwright の container image を SHA / digest で固定
+
+**2026-12-12 | ステータス: 採用**
+
+サードパーティ action と `actions/create-github-app-token` は SHA 固定済みだったが、`actions/checkout` / `setup-node` / `upload-artifact` / `download-artifact` はメジャータグ参照で、タグの付け替えで任意のコードが CI に入りうる状態だった。公式 action も commit SHA で固定し、`# vX.Y.Z` コメントで版を残す。Dependabot（`github-actions` ecosystem）はこの形式を認識して SHA とコメントを一緒に更新する。
+
+`mcr.microsoft.com/playwright` の container image は `vX.Y.Z-noble@sha256:<digest>` の形でタグと manifest list の digest を併記する。タグは読みやすさと Playwright の版の対応のために残し、取得は digest で決まる。本リポジトリの Dependabot 設定（`npm` と `github-actions` のみ）では workflow の `container.image` は更新されないため、`@playwright/test` を上げるときは 3 つの workflow（`test.yml` / `visual-regression.yml` / `update-visual-baseline.yml`）のタグと digest を手で揃える。digest は `https://mcr.microsoft.com/v2/playwright/manifests/<tag>` の `Docker-Content-Digest` ヘッダで確認できる。
+
+### 安全性
+
+- 固定した SHA は各リポジトリの該当リリースタグ（軽量タグ）が指す commit と一致することを `git ls-remote` で確認した。参照先の版は変えていない（メジャータグの現時点の解決先と同じ）
+- 権限・トリガー・secret の扱いは変更しない
+
+## [193] GITHUB_TOKEN の書き込み権限と checkout の認証情報を必要な job に限定
+
+**2026-12-12 | ステータス: 採用**
+
+`vrt-cleanup.yml` と `update-visual-baseline.yml` は workflow 直下で `contents: write` を付けていたため、job が増えると全 job に書き込み権限が渡る。workflow 既定を `contents: read` にし、push する job にだけ job レベルで `contents: write` を付ける。また `actions/checkout` は既定で token を `$RUNNER_TEMP` の認証ファイル（`.git/config` から include）に残し、後続の `npm ci` や build・テストから読める。checkout には `persist-credentials: false` を明示し、push が必要な job は push する step だけで token を URL に明示する（`update-visual-baseline` と `visual-regression-report`。gh-pages の取得は public repo のため認証不要）。例外は npm 系を実行しない `vrt-cleanup` の 1 job だけ。`tests/meta/workflow-token-scope.test.ts` が workflow 直下の write、permissions の宣言漏れ、`persist-credentials` の指定漏れを検知する。
+
+## [194] JWT生成はデコーダーと同じ 9 アルゴリズムを Web Crypto で署名
+
+**2026-12-16 | ステータス: 採用**
+
+JWT デコーダー（閲覧・検証側）の対として、テスト用トークンを作る生成ツールを追加する。署名は Web Crypto API で行い依存を増やさない（`jose` は採用しない）。アルゴリズムはデコーダーの署名検証と同じ HS/RS/ES の 9 種に揃え、`ALG_MAP` を共有して「作れるが検証できない」組み合わせを作らない。`none` は署名のないトークンを手軽に作れてしまうため対象外にする。
+
+- Header の `alg` は選択値で常に置き換え、Header と署名方式が食い違うトークンを作らない
+- 秘密鍵は Web Crypto がそのまま読める PKCS#8 PEM に限る。PKCS#1 / SEC1 の DER 変換を自前で持たず、変換を促すエラーにする
+- RS/ES は秘密鍵から公開鍵を導出して表示し、デコーダーで検証まで試せるようにする
+- シークレット・秘密鍵・生成トークンは送信も保存もしない。デコーダーへのリンクにトークンを載せない（URL・履歴に残さない）
+
+候補 B2-8（`jose-playground`）の JWE・JWKS・alg confusion 実験は含めない。
