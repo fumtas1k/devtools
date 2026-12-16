@@ -263,10 +263,7 @@ export function JwtGeneratorTool() {
             rows={6}
           />
           <p className="caption text-muted">
-            <a href="/tools/jwt-decoder" className="text-link">
-              JWTデコーダー
-            </a>
-            にJWTとこの公開鍵を貼ると署名を検証できます
+            JWTデコーダーにJWTとこの公開鍵を貼ると署名を検証できます
           </p>
         </div>
       )}

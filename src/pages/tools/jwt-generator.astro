@@ -8,6 +8,12 @@ const tool = tools.find((t) => t.slug === 'jwt-generator')!;
 ---
 
 <ToolLayout tool={tool}>
+  <p class="mb-4 flex flex-wrap items-center gap-x-2 caption text-muted">
+    <span>関連ツール:</span>
+    <a href="/tools/jwt-decoder" class="inline-flex min-h-11 items-center text-link"
+      >JWTデコーダー</a
+    >
+  </p>
   <JwtGeneratorTool client:load />
 
   <ToolInfoSection>

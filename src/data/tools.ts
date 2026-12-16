@@ -50,7 +50,7 @@ const toolEntries: Tool[] = [
   {
     slug: 'jwt-decoder',
     name: 'JWTデコーダー',
-    description: 'JWTトークンのHeader・Payload・署名を分解表示します',
+    description: 'JWTのHeader・Payload・署名を表示し、キーを入力すると署名を検証します',
     category: 'encode',
     yomi: 'じょっとでこーだー',
   },
