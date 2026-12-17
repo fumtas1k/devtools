@@ -9,9 +9,10 @@ updates:
     directory: /
     schedule:
       interval: weekly
-    # 0 にするとバージョン更新 PR は出さず、security updates だけが出る
-    # （security updates には別枠の上限があり、この値の影響を受けない）
-    open-pull-requests-limit: 0
+    # 通常更新は同時に1本。対象外の PR は人が判断し、security updates は別枠のまま。
+    open-pull-requests-limit: 1
+    cooldown:
+      default-days: 7
     # PR タイトル = squash 件名を Conventional Commits にする（build(deps): / build(deps-dev): ）
     commit-message:
       prefix: build
