@@ -413,6 +413,62 @@ describe('Dependabot の通常パッチ', () => {
     expect(check(patch)).toBe('');
   });
 
+  it('許可リストは実際の開発依存だけ', () => {
+    const allowedLine = policy.split('\n').find((line) => line.trim().endsWith(') ;;'));
+    const allowed = allowedLine?.trim().replace(') ;;', '').split('|');
+    const manifest = JSON.parse(readFileSync('package.json', 'utf8'));
+    expect(allowed).toEqual(['prettier', '@types/jmespath']);
+    for (const name of allowed ?? []) {
+      expect(manifest.devDependencies[name]).toBeDefined();
+      expect(manifest.dependencies[name]).toBeUndefined();
+    }
+  });
+
+  it.each(['matching', 'wrong-old-version', 'transitive-change', 'unrelated-script'])(
+    '通常パッチの lockfile / manifest 検証 (%s)',
+    (fixture) => {
+      const step = steps.find((candidate) => candidate.id === 'patch-checks');
+      const script = str(step?.run).split("node --input-type=module -e '")[1]?.split("'\n")[0];
+      expect(script).toBeTruthy();
+      const temp = mkdtempSync(join(tmpdir(), 'devtools-patch-lock-'));
+      const base = { devDependencies: { prettier: '3.9.8' } };
+      const head = { devDependencies: { prettier: '3.9.9' } };
+      const lock = (pkg: typeof base, version: string, extra = {}) => ({
+        lockfileVersion: 3,
+        packages: { '': pkg, 'node_modules/prettier': { version }, ...extra },
+      });
+      try {
+        const files = {
+          'base-package.json': base,
+          'head-package.json':
+            fixture === 'unrelated-script' ? { ...head, scripts: { test: 'other-command' } } : head,
+          'base-lock.json': lock(base, fixture === 'wrong-old-version' ? '3.8.8' : '3.9.8'),
+          'head-lock.json': lock(
+            head,
+            '3.9.9',
+            fixture === 'transitive-change' ? { 'node_modules/other': { version: '1.0.1' } } : {}
+          ),
+        };
+        for (const [path, data] of Object.entries(files)) {
+          writeFileSync(join(temp, path), JSON.stringify(data));
+        }
+        const result = spawnSync(process.execPath, ['--input-type=module', '-e', script ?? ''], {
+          encoding: 'utf8',
+          env: {
+            ...process.env,
+            RUNNER_TEMP: temp,
+            NAME: 'prettier',
+            PREVIOUS_VERSION: '3.9.8',
+            VERSION: '3.9.9',
+          },
+        });
+        expect(result.status, result.stderr).toBe(fixture === 'matching' ? 0 : 1);
+      } finally {
+        rmSync(temp, { recursive: true, force: true });
+      }
+    }
+  );
+
   it('通常パッチのマージは公開日ガードと同じ head の5種CIを通す', () => {
     const checks = steps.find((step) => step.id === 'patch-checks');
     expect(checks?.if).toBe(

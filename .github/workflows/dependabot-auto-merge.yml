@@ -165,7 +165,7 @@ jobs:
           [[ "$PACKAGE_ECOSYSTEM" == npm_and_yarn && -z "$ALERT_STATE" && -z "$GHSA_ID" ]] || exit 0
           [[ "$UPDATE_TYPE" == version-update:semver-patch && "$DEPENDENCY_TYPE" == direct:development ]] || exit 0
           case "$DEPENDENCY_NAME" in
-            prettier|@types/jmespath|@types/papaparse) ;;
+            prettier|@types/jmespath) ;;
             *) exit 0 ;;
           esac
           stable='^(0|[1-9][0-9]{0,7})\.(0|[1-9][0-9]{0,7})\.(0|[1-9][0-9]{0,7})$'
@@ -262,17 +262,40 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           NAME: ${{ steps.meta.outputs.dependency-names }}
           VERSION: ${{ steps.meta.outputs.new-version }}
+          PREVIOUS_VERSION: ${{ steps.meta.outputs.previous-version }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         timeout-minutes: 13
         shell: bash
         run: |
           set -euo pipefail
+          git show "$BASE_SHA:package.json" > "$RUNNER_TEMP/base-package.json"
+          git show "$HEAD_SHA:package.json" > "$RUNNER_TEMP/head-package.json"
           node --input-type=module -e '
+            import { isDeepStrictEqual } from "node:util";
             import { readFileSync } from "node:fs";
             import { collectChangedPackages } from "./scripts/check-lockfile-release-age.mjs";
             const read = (name) => JSON.parse(readFileSync(process.env.RUNNER_TEMP + "/" + name, "utf8"));
-            const entries = collectChangedPackages(read("base-lock.json"), read("head-lock.json"));
-            if (entries.length !== 1 || entries[0].name !== process.env.NAME || entries[0].version !== process.env.VERSION) {
-              console.log("通常パッチの対象外の版も変わったため自動マージしない");
+            const base = read("base-lock.json");
+            const head = read("head-lock.json");
+            const basePackage = read("base-package.json");
+            const headPackage = read("head-package.json");
+            const name = process.env.NAME;
+            const path = "node_modules/" + name;
+            const entries = collectChangedPackages(base, head);
+            const versionsMatch =
+              base.packages[path]?.version === process.env.PREVIOUS_VERSION &&
+              head.packages[path]?.version === process.env.VERSION &&
+              base.packages[""]?.devDependencies?.[name] === basePackage.devDependencies?.[name] &&
+              head.packages[""]?.devDependencies?.[name] === headPackage.devDependencies?.[name];
+            const removeTarget = (manifest) => {
+              const devDependencies = { ...manifest.devDependencies };
+              delete devDependencies[name];
+              return { ...manifest, devDependencies };
+            };
+            if (!versionsMatch || !basePackage.devDependencies?.[name] || !headPackage.devDependencies?.[name] ||
+                !isDeepStrictEqual(removeTarget(basePackage), removeTarget(headPackage)) ||
+                entries.length !== 1 || entries[0].name !== name || entries[0].version !== process.env.VERSION) {
+              console.log("通常パッチの対象・バージョン・manifest 差分が一致しないため自動マージしない");
               process.exit(1);
             }'
           required='[".github/workflows/test.yml",".github/workflows/visual-regression.yml",".github/workflows/codeql.yml",".github/workflows/security-audit.yml",".github/workflows/codex-rules-smoke.yml"]'
