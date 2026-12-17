@@ -372,7 +372,7 @@ describe('Dependabot の通常パッチ', () => {
     PREVIOUS_VERSION: '3.9.8',
     NEW_VERSION: '3.9.9',
   };
-  function check(patch: Record<string, string> = {}) {
+  function check(patch: Partial<Record<keyof typeof defaults, string>> = {}) {
     expect(policy).not.toBe('');
     const temp = mkdtempSync(join(tmpdir(), 'devtools-patch-policy-'));
     const output = join(temp, 'output');
