@@ -137,7 +137,7 @@ npm run test -- vrt-comment-build-script
 
 ## check-lockfile-release-age.mjs
 
-Dependabot の security update の lockfile 差分のうち、新しく入った版が公開から指定日数以上たっているかを確認する。例外は `--allow` に完全一致する `name@version` だけ（advisory の `first_patched_version`）。`dependabot-auto-merge.yml` が自動マージの前に呼ぶ（`docs/decisions.md` [132]）。
+Dependabot の更新 PR の lockfile 差分のうち、新しく入った版が公開から指定日数以上たっているかを確認する。例外は `--allow` に完全一致する `name@version` だけ（advisory の `first_patched_version`）。`dependabot-auto-merge.yml` が自動マージの前に呼ぶ（`docs/decisions.md` [132]）。
 
 ### 使い方
 

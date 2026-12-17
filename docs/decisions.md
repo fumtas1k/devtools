@@ -6058,3 +6058,14 @@ JWT デコーダー（閲覧・検証側）の対として、テスト用トー�
 - シークレット・秘密鍵・生成トークンは送信も保存もしない。デコーダーへのリンクにトークンを載せない（URL・履歴に残さない）
 
 候補 B2-8（`jose-playground`）の JWE・JWKS・alg confusion 実験は含めない。
+
+---
+
+## [195] 通常の npm パッチは少数の開発依存だけ develop へ自動マージする
+
+**2026-12-17 | ステータス: 採用**
+
+- npm の通常更新 PR は同時に 1 本、クールダウンは 7 日。アラート起点の PR は従来どおり別枠。対象外の通常 PR は自動でマージもクローズもせず、人の判断に残す。
+- 自動マージは Dependabot が同じリポジトリの develop に出した PR で、prettier・@types/jmespath・@types/papaparse のいずれかの安定版パッチに限定する。新規の lockfile の版はその 1 つだけ、公開から 7 日以上。通常更新に advisory の例外は付けない。
+- Test（E2E を含む）、VRT、CodeQL、Security Audit、Codex rules smoke が評価した head で成功した場合だけ squash する。結果不足、CI 失敗、base/head 更新は自動マージしない。Vite・Playwright・GitHub Actions・マイナー以上・main はこの経路の対象外。
+- [132] のセキュリティ更新条件と main 向けリリース PR は維持する。通常パッチは GHSA 付きのリリース処理を起動しない。

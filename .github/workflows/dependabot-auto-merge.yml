@@ -1,5 +1,7 @@
 name: Dependabot security auto-merge
 
+# 通常パッチは狭い許可リストに限り、同じ head の CI を確認してから develop に取り込む。
+
 # Dependabot の npm security update PR を、条件を満たすときだけ develop へ即時 auto-merge する
 # （docs/decisions.md [132]）。CI（ruleset の required checks）が green になった時点で
 # GitHub がマージする。main へのマージは人が行う（security-release-pr.yml が PR を作る）。
@@ -55,6 +57,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+      actions: read
     steps:
       # pull_request 起動では workflow 定義も PR 側から読まれる。npm の更新以外のファイル
       # （workflow 自体を含む）を変える PR には、App の秘密鍵を一切渡さない
@@ -65,8 +68,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          unexpected=$(gh pr diff "$PR_URL" --name-only | grep -vxE 'package(-lock)?\.json' || true)
-          if [ -n "$unexpected" ]; then
+          changed=$(gh pr diff "$PR_URL" --name-only)
+          unexpected=$(printf '%s\n' "$changed" | grep -vxE 'package(-lock)?\.json' || true)
+          if [ -z "$changed" ] || [ -n "$unexpected" ]; then
             echo "::error::npm の security update 以外のファイルが変更されているため処理しない:"
             printf '%s\n' "$unexpected"
             exit 1
@@ -140,6 +144,36 @@ jobs:
             echo "自動マージしない: $reason"
           fi
 
+      - name: 通常パッチの対象を判定
+        id: patch-policy
+        if: steps.decide.outputs.reason != ''
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          PACKAGE_ECOSYSTEM: ${{ steps.meta.outputs.package-ecosystem }}
+          ALERT_STATE: ${{ steps.meta.outputs.alert-state }}
+          GHSA_ID: ${{ steps.meta.outputs.ghsa-id }}
+          UPDATE_TYPE: ${{ steps.meta.outputs.update-type }}
+          DEPENDENCY_NAME: ${{ steps.meta.outputs.dependency-names }}
+          DEPENDENCY_TYPE: ${{ steps.meta.outputs.dependency-type }}
+          PREVIOUS_VERSION: ${{ steps.meta.outputs.previous-version }}
+          NEW_VERSION: ${{ steps.meta.outputs.new-version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$BASE_REF" == develop && "$HEAD_REPO" == "$GITHUB_REPOSITORY" ]] || exit 0
+          [[ "$PACKAGE_ECOSYSTEM" == npm_and_yarn && -z "$ALERT_STATE" && -z "$GHSA_ID" ]] || exit 0
+          [[ "$UPDATE_TYPE" == version-update:semver-patch && "$DEPENDENCY_TYPE" == direct:development ]] || exit 0
+          case "$DEPENDENCY_NAME" in
+            prettier|@types/jmespath|@types/papaparse) ;;
+            *) exit 0 ;;
+          esac
+          stable='^(0|[1-9][0-9]{0,7})\.(0|[1-9][0-9]{0,7})\.(0|[1-9][0-9]{0,7})$'
+          [[ "$PREVIOUS_VERSION" =~ $stable && "$NEW_VERSION" =~ $stable ]] || exit 0
+          [[ "${PREVIOUS_VERSION%.*}" == "${NEW_VERSION%.*}" ]] || exit 0
+          (( 10#${NEW_VERSION##*.} > 10#${PREVIOUS_VERSION##*.} )) || exit 0
+          echo "eligible=true" >> "$GITHUB_OUTPUT"
+
       # advisory が指定する修正版だけを公開直後でも許可する。推移的依存では Dependabot が
       # npm update で範囲内の最新版を選ぶため、修正版より新しい公開直後の版が入りうる
       - name: advisory の修正版を取得
@@ -159,20 +193,20 @@ jobs:
 
       # 判定に使うスクリプトは base 側のものを使う（変更ファイルの確認と合わせた多層防御）
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: steps.decide.outputs.reason == ''
+        if: steps.decide.outputs.reason == '' || steps.patch-policy.outputs.eligible == 'true'
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           fetch-depth: 0
           persist-credentials: false
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        if: steps.decide.outputs.reason == ''
+        if: steps.decide.outputs.reason == '' || steps.patch-policy.outputs.eligible == 'true'
         with:
           node-version-file: .node-version
 
       - name: lockfile に入った公開直後の版を検出
         id: release-age
-        if: steps.decide.outputs.reason == ''
+        if: steps.decide.outputs.reason == '' || steps.patch-policy.outputs.eligible == 'true'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -220,17 +254,85 @@ jobs:
           gh pr merge "$PR_URL" --auto --squash --match-head-commit "$HEAD_SHA" --subject "$subject" --body-file "$body_file"
           echo "auto-merge を有効化: $subject"
 
+      - name: 通常パッチの CI を確認
+        id: patch-checks
+        if: steps.patch-policy.outputs.eligible == 'true' && steps.release-age.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          NAME: ${{ steps.meta.outputs.dependency-names }}
+          VERSION: ${{ steps.meta.outputs.new-version }}
+        timeout-minutes: 13
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module -e '
+            import { readFileSync } from "node:fs";
+            import { collectChangedPackages } from "./scripts/check-lockfile-release-age.mjs";
+            const read = (name) => JSON.parse(readFileSync(process.env.RUNNER_TEMP + "/" + name, "utf8"));
+            const entries = collectChangedPackages(read("base-lock.json"), read("head-lock.json"));
+            if (entries.length !== 1 || entries[0].name !== process.env.NAME || entries[0].version !== process.env.VERSION) {
+              console.log("通常パッチの対象外の版も変わったため自動マージしない");
+              process.exit(1);
+            }'
+          required='[".github/workflows/test.yml",".github/workflows/visual-regression.yml",".github/workflows/codeql.yml",".github/workflows/security-audit.yml",".github/workflows/codex-rules-smoke.yml"]'
+          for ((attempt=1; attempt<=32; attempt++)); do
+            runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$HEAD_SHA&event=pull_request&per_page=100")
+            result=$(jq -r --arg head "$HEAD_SHA" --argjson required "$required" '
+              .workflow_runs as $runs
+              | [$required[] as $path | [$runs[] | select(.path == $path and .head_sha == $head
+                and .event == "pull_request" and .actor.login == "dependabot[bot]")] | max_by(.id)] as $checks
+              | if any($checks[]; .status == "completed" and .conclusion != "success") then "failed"
+                elif all($checks[]; .status == "completed" and .conclusion == "success") then "pass"
+                else "pending" end' <<<"$runs")
+            case "$result" in
+              pass) echo "passed=true" >> "$GITHUB_OUTPUT"; exit 0 ;;
+              failed) echo "CI に成功以外があるため自動マージしない"; exit 0 ;;
+              pending) ;;
+              *) exit 1 ;;
+            esac
+            sleep 20
+          done
+          echo "CI が制限時間内に揃わなかったため自動マージしない"
+
+      - name: 通常パッチを develop へ squash マージする
+        if: steps.patch-checks.outputs.passed == 'true'
+        env:
+          GH_TOKEN: ${{ steps.write-token.outputs.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          DEPENDENCY_NAME: ${{ steps.meta.outputs.dependency-names }}
+          NEW_VERSION: ${{ steps.meta.outputs.new-version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER")
+          jq -e --arg base "$BASE_SHA" --arg head "$HEAD_SHA" --arg repo "$GITHUB_REPOSITORY" '
+            .state == "open" and .draft == false and .base.ref == "develop" and .base.sha == $base
+            and .head.sha == $head and .head.repo.full_name == $repo
+            and .user.login == "dependabot[bot]"' <<<"$pr" > /dev/null
+          subject="build(deps-dev): $DEPENDENCY_NAME を $NEW_VERSION に更新する (#$PR_NUMBER)"
+          body_file="$RUNNER_TEMP/patch-squash-body.md"
+          printf '%s\n' "許可リスト内の npm 通常パッチ。公開日と同じ head の CI を確認済み。" > "$body_file"
+          gh pr merge "$PR_URL" --squash --match-head-commit "$HEAD_SHA" --subject "$subject" --body-file "$body_file"
+
       - name: 自動マージしない理由をコメント
-        if: "!cancelled() && steps.write-token.outcome == 'success' && (steps.decide.outputs.reason != '' || steps.release-age.outcome == 'failure')"
+        if: "!cancelled() && steps.write-token.outcome == 'success' && ((steps.decide.outputs.reason != '' && steps.patch-policy.outputs.eligible != 'true') || steps.release-age.outcome == 'failure' || (steps.patch-policy.outputs.eligible == 'true' && steps.patch-checks.outputs.passed != 'true'))"
         env:
           GH_TOKEN: ${{ steps.write-token.outputs.token }}
           PR_URL: ${{ github.event.pull_request.html_url }}
           REASON: ${{ steps.decide.outputs.reason }}
+          PATCH_ELIGIBLE: ${{ steps.patch-policy.outputs.eligible }}
+          PATCH_AGE: ${{ steps.release-age.outcome }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         shell: bash
         run: |
           set -euo pipefail
-          if [ -z "$REASON" ]; then
+          if [ "$PATCH_ELIGIBLE" = "true" ] && [ "$PATCH_AGE" = "success" ]; then
+            REASON="通常パッチの差分または CI が条件を満たさない（workflow のログを確認）"
+          elif [ -z "$REASON" ] || [ "$PATCH_ELIGIBLE" = "true" ]; then
             REASON="lockfile の確認で fail した（公開から 7 日未満・公開日時の取れない・registry 外の版がある、またはガードの実行に失敗）。workflow のログを確認すること"
           fi
           body_file="$RUNNER_TEMP/comment.md"
