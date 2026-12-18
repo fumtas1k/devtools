@@ -6079,7 +6079,7 @@ JWT デコーダー（閲覧・検証側）の対として、テスト用トー�
   - このリポジトリの読み取り: 決まったパス（pulls / commits / rules / branches / actions / issues のコメント / compare）と、二重引用符で囲んだクエリ、単一引用符の `--jq` だけ。メソッドや本文を変えるフラグは一切含められない。
   - マージ: `gh api -X PUT repos/fumtas1k/devtools/pulls/<n>/merge -f merge_method=squash -f sha=<40桁> [-f commit_title="..."]`。commit_title は `build(deps[-dev]):` / `chore(deps[-dev]):` / `ci:` で始まる件名だけで、`[skip ci]` 等は ask。hook が PR を取得し、open・非 Draft・作成者 Dependabot・base が develop・head が同じリポジトリ・sha が head と一致することを確かめる。取得に失敗したら ask。develop は必須チェック（test / e2e）がないとマージできない。
 - `--jq` で `$ENV` / `env` を参照する読み取りも ask（hook 外のプロセス環境を出力できるため）。`actions/jobs/<id>/logs` は blob ストレージへのリダイレクトを辿る GET。
-- それ以外（`-i` との連結、`-X` の重ね書き、`%` エンコード、引用符付きフラグ、先頭スラッシュ、複合コマンド、`sh -c`、`/usr/bin/gh` のようなパス指定等）はすべて ask。`gh` の後ろに `api` か `alias` が別の語として現れれば拾うので、`grep "gh api"` のような誤検知も ask になる（安全側）。
+- それ以外（`-i` との連結、`-X` の重ね書き、`%` エンコード、引用符付きフラグ、先頭スラッシュ、複合コマンド、`sh -c`、`/usr/bin/gh` のようなパス指定等）はすべて ask。`gh` と、`api` か `alias` が順番を問わず別の語として現れれば拾う（`echo api ... | xargs gh` も拾う）。`grep "gh api"` や件名に `gh api` を含む `git commit -m` のような誤検知も ask になる（安全側）。
 - 経緯: 先に permissions の glob だけで組んだ案は、レビューで `-iXPATCH` や `-X PUT .../pulls/1 -X PATCH ... -f x=/merge` のような書き込みが確認なしで通ることが分かり、採用しなかった。抜け道はすべて `tests/meta/gh-api-guard.test.ts` の陽性対照にしている。
 - matcher は `Bash|Monitor`。Monitor では hook の allow は効かず、ask だけが効く。
 - hook は `onFailure: "block"` で、失敗・タイムアウト時は Bash 呼び出しを止める（既定は fail open で、ask ルールのない gh api が素通りするため）。sandbox の `autoAllowBashIfSandboxed` は v2.1.345 以降 auto モードでは承認せず、ask を返す hook は他のモードでも確認を出す（公式ドキュメントの記述による。auto-allow との組み合わせは実機未確認）。

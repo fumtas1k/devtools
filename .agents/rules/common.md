@@ -125,7 +125,7 @@ Issue 作成時は、リポジトリの既存ラベルから Priority（`P1` / `
 
 - 一時ファイルは各エージェント専用の一時ディレクトリにのみ作り、credential / secret を置かない。具体パスと削除 helper は各エージェント固有ルール（Claude → `.claude/rules/git-and-fs.md`、Codex → `AGENTS.md`）に従う。
 - stage は明示 pathspec のみ。`git add .` / `-A` / `--all` は使わない。
-- レビュー取得は `gh pr view <PR> --comments` を優先する（`gh api` は多くの設定で ask 経路）。
+- レビュー取得は `gh pr view <PR> --comments` を優先する。`gh api` は決まった形の読み取り以外は確認が出る（Claude Code は hook で判定。`docs/decisions.md [196]`）。
 
 ### 6.7 branch protection の承認必須化を提案しない
 

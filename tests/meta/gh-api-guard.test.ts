@@ -151,6 +151,9 @@ describe('陽性対照: レビューで見つかった抜け道はすべて ask'
     `xargs gh api -X POST ${R}/pulls`,
     `gh\tapi -X POST ${R}/pulls`,
     `gh alias set m 'api -X POST ${R}/pulls'`,
+    `echo api -X POST ${R}/pulls -f title=x | xargs gh`,
+    `printf api | xargs -I{} gh {} -X POST ${R}/pulls`,
+    `gh api ${R}/pulls --jq '$ ENV'`,
     // 境界: 引用の抜け出し・末尾改行・jq での環境変数参照
     `gh api ${R}/pulls --jq '.x'\\''$(touch y)'`,
     `gh api ${R}/pulls\n`,

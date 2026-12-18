@@ -59,7 +59,7 @@ const MERGE_RE = new RegExp(
   `^gh api -X PUT ${R}pulls/(\\d+)/merge -f merge_method=squash -f sha=([0-9a-f]{40})(?: -f commit_title="([^"$\`\\\\!\\n\\r]*)")?$`,
 );
 
-// `gh` の後ろに `api`（または `alias`）が別の語として現れるかを、引用符とバックスラッシュを外したうえで見る。
+// `gh` と `api`（または `alias`）が、順番を問わず別の語として現れるかを、引用符とバックスラッシュを外したうえで見る。
 // 誤検知（`grep "gh api" docs` など）は ask になるだけなので、広めに拾う。
 // `/usr/bin/gh` のようなパス指定も `gh` として扱う。
 export function mentionsGhApi(command) {
@@ -67,11 +67,10 @@ export function mentionsGhApi(command) {
     .replace(/["'\\]/g, '')
     .toLowerCase()
     .split(/[^a-z0-9_./-]+/);
-  const ghAt = tokens.findIndex((t) => t === 'gh' || t.endsWith('/gh'));
-  if (ghAt === -1) return false;
+  if (!tokens.some((t) => t === 'gh' || t.endsWith('/gh'))) return false;
+  // `echo api ... | xargs gh` のように `api` が `gh` より前に来る形もあるので、位置は問わない。
   // `gh alias set m 'api -X POST ...'` のあと `gh m` で呼ぶ経路を作らせないよう、alias 操作も拾う。
-  const rest = tokens.slice(ghAt + 1);
-  return rest.includes('api') || rest.includes('alias');
+  return tokens.includes('api') || tokens.includes('alias');
 }
 
 function ask(reason) {
@@ -84,7 +83,7 @@ export function decide(command, lookupPr) {
 
   if (READ_RE.test(command)) {
     // gh の jq は `$ENV` / `env` で hook 外のプロセス環境を出力できるので、読み取りでも確認する。
-    if (/\$ENV|\benv\b/.test(command)) {
+    if (/\$\s*ENV|\benv\b/.test(command)) {
       return ask('gh api-guard: --jq で環境変数を参照しているため確認します');
     }
     return { decision: 'allow', reason: `${REPO} の読み取り（GET）` };
