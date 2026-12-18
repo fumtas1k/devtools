@@ -37,6 +37,17 @@
             "command": "bash .claude/scripts/test-edit-context.sh"
           }
         ]
+      },
+      {
+        "matcher": "Bash|Monitor",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node .claude/scripts/gh-api-guard.mjs",
+            "timeout": 30,
+            "onFailure": "block"
+          }
+        ]
       }
     ]
   },
@@ -210,7 +221,6 @@
       "Bash(gh issue edit*)",
       "Bash(gh workflow run*)",
       "Bash(gh workflow disable*)",
-      "Bash(gh api *)",
       "Bash(curl*)",
       "Bash(wget*)",
       "Bash(rm .claude/*)",
