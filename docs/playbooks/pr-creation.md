@@ -126,7 +126,7 @@ gh api "repos/<owner>/<repo>/pulls/<n>/reviews" --jq '.[].body'
 
 > 関連: issue #193（E2E web-first assertions のテスト記述ガイドライン）
 
-> 補足: `Bash(gh pr view*)` は allow、`Bash(gh api *)` は ask。行単位のレビューコメントが本当に必要な場合のみユーザーに断ってから `gh api` を使う（`.agents/rules/common.md` 6.6）。
+> 補足: `Bash(gh pr view*)` は allow。`gh api` は PreToolUse hook（`.claude/scripts/gh-api-guard.mjs`）が判定し、このリポジトリの決まった形の読み取りと develop 向け Dependabot PR の squash マージだけを確認なしにして、それ以外は ask にする（`docs/decisions.md [196]`）。上の 2 つの読み取りは確認なしで通る。行単位のレビューコメントが本当に必要な場合のみユーザーに断ってから `gh api` を使う（`.agents/rules/common.md` 6.6）。
 
 ---
 
