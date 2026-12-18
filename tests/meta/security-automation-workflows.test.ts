@@ -1,4 +1,7 @@
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 
@@ -20,8 +23,9 @@ const EXPECTED = {
     'node scripts/check-lockfile-release-age.mjs "$RUNNER_TEMP/base-lock.json" "$RUNNER_TEMP/head-lock.json" --allow "$ALLOWED_VERSIONS" --min-days 7',
   alertLine:
     'elif [ "$ALERT_STATE" != "OPEN" ] || [[ ! "$GHSA_ID" =~ ^GHSA(-[23456789cfghjmpqrvwx]{4}){3}$ ]]; then',
+  fileInputLine: 'changed=$(gh pr diff "$PR_URL" --name-only)',
   fileCheckLine:
-    'unexpected=$(gh pr diff "$PR_URL" --name-only | grep -vxE \'package(-lock)?\\.json\' || true)',
+    "unexpected=$(printf '%s\\n' \"$changed\" | grep -vxE 'package(-lock)?\\.json' || true)",
   baseRef: '${{ github.event.pull_request.base.sha }}',
   releaseJobIf: "contains(github.event.head_commit.message, 'GHSA-')",
   appToken: '${{ steps.token.outputs.token }}',
@@ -108,7 +112,11 @@ export function collectAutoMergeViolations(workflowText: string): string[] {
       executableLines(s.run).includes('gh pr merge "$PR_URL" --disable-auto')
   );
   const meta = indexOf(steps, (s) => s.id === 'meta');
-  if (fileCheck === -1 || fileCheck > firstTokenStep) {
+  if (
+    fileCheck === -1 ||
+    fileCheck > firstTokenStep ||
+    !executableLines(steps[fileCheck].run).includes(EXPECTED.fileInputLine)
+  ) {
     violations.push('changed files must be checked before any App token is issued');
   }
   if (disableBeforeEval === -1 || disableBeforeEval < writeToken || disableBeforeEval > meta) {
@@ -344,5 +352,141 @@ describe('[陽性対照] security automation workflows', () => {
     ],
   ])('release-pr: %s を検出する', (_label, workflow, expected) => {
     expect(collectReleasePrViolations(workflow)).toContain(expected);
+  });
+});
+
+describe('Dependabot の通常パッチ', () => {
+  const jobs = asRecord(asRecord(parse(autoMerge))?.jobs);
+  const steps = getSteps(asRecord(jobs?.['auto-merge']));
+  const policy = str(steps.find((s) => s.id === 'patch-policy')?.run);
+  const defaults = {
+    GITHUB_REPOSITORY: 'owner/repo',
+    HEAD_REPO: 'owner/repo',
+    BASE_REF: 'develop',
+    PACKAGE_ECOSYSTEM: 'npm_and_yarn',
+    ALERT_STATE: '',
+    GHSA_ID: '',
+    UPDATE_TYPE: 'version-update:semver-patch',
+    DEPENDENCY_NAME: 'prettier',
+    DEPENDENCY_TYPE: 'direct:development',
+    PREVIOUS_VERSION: '3.9.8',
+    NEW_VERSION: '3.9.9',
+  };
+  function check(patch: Partial<Record<keyof typeof defaults, string>> = {}) {
+    expect(policy).not.toBe('');
+    const temp = mkdtempSync(join(tmpdir(), 'devtools-patch-policy-'));
+    const output = join(temp, 'output');
+    try {
+      writeFileSync(output, '');
+      const result = spawnSync('bash', ['-c', policy], {
+        env: { ...process.env, ...defaults, ...patch, GITHUB_OUTPUT: output },
+        encoding: 'utf8',
+      });
+      expect(result.status, result.stderr).toBe(0);
+      return readFileSync(output, 'utf8');
+    } finally {
+      rmSync(temp, { recursive: true, force: true });
+    }
+  }
+
+  it('許可リストの安定版 devDependency パッチを許可する', () => {
+    expect(check()).toBe('eligible=true\n');
+  });
+
+  it.each([
+    { BASE_REF: 'main' },
+    { HEAD_REPO: 'outside/repo' },
+    { PACKAGE_ECOSYSTEM: 'github_actions' },
+    { ALERT_STATE: 'OPEN' },
+    { GHSA_ID: 'GHSA-2345-6789-cfgh' },
+    { UPDATE_TYPE: 'version-update:semver-minor' },
+    { UPDATE_TYPE: '' },
+    { DEPENDENCY_NAME: 'vite' },
+    { DEPENDENCY_NAME: '@playwright/test' },
+    { DEPENDENCY_NAME: 'prettier,yaml' },
+    { DEPENDENCY_TYPE: 'direct:production' },
+    { NEW_VERSION: '3.10.0' },
+    { NEW_VERSION: '3.9.9-rc.1' },
+    { NEW_VERSION: '3.9.8' },
+    { NEW_VERSION: '3.9.7' },
+  ])('対象外 %j は CI やマージに進めない', (patch) => {
+    expect(check(patch)).toBe('');
+  });
+
+  it('許可リストは実際の開発依存だけ', () => {
+    const allowedLine = policy.split('\n').find((line) => line.trim().endsWith(') ;;'));
+    const allowed = allowedLine?.trim().replace(') ;;', '').split('|');
+    const manifest = JSON.parse(readFileSync('package.json', 'utf8'));
+    expect(allowed).toEqual(['prettier', '@types/jmespath']);
+    for (const name of allowed ?? []) {
+      expect(manifest.devDependencies[name]).toBeDefined();
+      expect(manifest.dependencies[name]).toBeUndefined();
+    }
+  });
+
+  it.each(['matching', 'wrong-old-version', 'transitive-change', 'unrelated-script'])(
+    '通常パッチの lockfile / manifest 検証 (%s)',
+    (fixture) => {
+      const step = steps.find((candidate) => candidate.id === 'patch-checks');
+      const script = str(step?.run).split("node --input-type=module -e '")[1]?.split("'\n")[0];
+      expect(script).toBeTruthy();
+      const temp = mkdtempSync(join(tmpdir(), 'devtools-patch-lock-'));
+      const base = { devDependencies: { prettier: '3.9.8' } };
+      const head = { devDependencies: { prettier: '3.9.9' } };
+      const lock = (pkg: typeof base, version: string, extra = {}) => ({
+        lockfileVersion: 3,
+        packages: { '': pkg, 'node_modules/prettier': { version }, ...extra },
+      });
+      try {
+        const files = {
+          'base-package.json': base,
+          'head-package.json':
+            fixture === 'unrelated-script' ? { ...head, scripts: { test: 'other-command' } } : head,
+          'base-lock.json': lock(base, fixture === 'wrong-old-version' ? '3.8.8' : '3.9.8'),
+          'head-lock.json': lock(
+            head,
+            '3.9.9',
+            fixture === 'transitive-change' ? { 'node_modules/other': { version: '1.0.1' } } : {}
+          ),
+        };
+        for (const [path, data] of Object.entries(files)) {
+          writeFileSync(join(temp, path), JSON.stringify(data));
+        }
+        const result = spawnSync(process.execPath, ['--input-type=module', '-e', script ?? ''], {
+          encoding: 'utf8',
+          env: {
+            ...process.env,
+            RUNNER_TEMP: temp,
+            NAME: 'prettier',
+            PREVIOUS_VERSION: '3.9.8',
+            VERSION: '3.9.9',
+          },
+        });
+        expect(result.status, result.stderr).toBe(fixture === 'matching' ? 0 : 1);
+      } finally {
+        rmSync(temp, { recursive: true, force: true });
+      }
+    }
+  );
+
+  it('通常パッチのマージは公開日ガードと同じ head の5種CIを通す', () => {
+    const checks = steps.find((step) => step.id === 'patch-checks');
+    expect(checks?.if).toBe(
+      "steps.patch-policy.outputs.eligible == 'true' && steps.release-age.outcome == 'success'"
+    );
+    for (const file of [
+      'test',
+      'visual-regression',
+      'codeql',
+      'security-audit',
+      'codex-rules-smoke',
+    ]) {
+      expect(str(checks?.run)).toContain(`".github/workflows/${file}.yml"`);
+    }
+    expect(str(checks?.run)).toContain('.head_sha == $head');
+    const merge = steps.find((step) => step.name === '通常パッチを develop へ squash マージする');
+    expect(merge?.if).toBe("steps.patch-checks.outputs.passed == 'true'");
+    expect(str(merge?.run)).toContain('.base.ref == "develop"');
+    expect(str(merge?.run)).toContain('--match-head-commit "$HEAD_SHA"');
   });
 });

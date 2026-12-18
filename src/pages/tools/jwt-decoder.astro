@@ -8,6 +8,10 @@ const tool = tools.find((t) => t.slug === 'jwt-decoder')!;
 ---
 
 <ToolLayout tool={tool}>
+  <p class="mb-4 flex flex-wrap items-center gap-x-2 caption text-muted">
+    <span>関連ツール:</span>
+    <a href="/tools/jwt-generator" class="inline-flex min-h-11 items-center text-link">JWT生成</a>
+  </p>
   <JwtDecoderTool client:load />
 
   <ToolInfoSection>
@@ -17,7 +21,9 @@ const tool = tools.find((t) => t.slug === 'jwt-decoder')!;
       <code class="rounded px-1 font-mono bg-subtle text-sm">exp</code>・
       <code class="rounded px-1 font-mono bg-subtle text-sm">iat</code>・
       <code class="rounded px-1 font-mono bg-subtle text-sm">nbf</code>
-      は人間が読める日時に変換します。 署名の検証は行いません。
+      は人間が読める日時に変換します。キーを入力すると署名も検証できます。 HS
+      にはシークレットキー、RS・ES には公開鍵 PEM
+      を使います。キーを入力しない場合、署名は未検証です。
     </p>
     <h3 class="mb-2 mt-4 tool-info-heading">ユースケース</h3>
     <ul class="list-inside list-disc space-y-1 tool-info-list">
