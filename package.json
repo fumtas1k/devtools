@@ -52,7 +52,7 @@
     "jszip": "3.10.2",
     "marked": "18.0.13",
     "node-sql-parser": "5.4.0",
-    "papaparse": "5.7.0",
+    "papaparse": "5.7.1",
     "pkijs": "3.4.0",
     "qrcode-generator": "^2.0.4",
     "react": "19.3.0",
