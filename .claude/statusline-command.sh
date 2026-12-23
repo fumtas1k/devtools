@@ -9,6 +9,7 @@ MAGENTA='\033[35m'; YELLOW='\033[33m'; DIM='\033[2m'; BOLD='\033[1m'; RESET='\03
 
 # --- Extract fields ---
 model=$(echo "$input" | jq -r '.model.display_name // ""')
+effort=$(echo "$input" | jq -r 'if (.effort | type) == "object" then (.effort.level // empty) elif (.effort | type) == "string" then .effort else empty end')
 cwd=$(echo "$input" | jq -r '.workspace.current_dir // .cwd // ""')
 project=$(basename "$cwd")
 cost=$(echo "$input" | jq -r '.cost.total_cost_usd // empty')
@@ -76,6 +77,17 @@ fmt_reset() {
 
 # --- Line 1: Model | Project | Tokens | Cost ---
 line1="${CYAN}${model}${RESET}"
+if [ -n "$effort" ]; then
+  case "$effort" in
+    low)    eff_col="$DIM" ;;
+    medium) eff_col="$GREEN" ;;
+    high)   eff_col="$YELLOW" ;;
+    xhigh)  eff_col="$ORANGE" ;;
+    max)    eff_col="$RED" ;;
+    *)      eff_col="" ;;
+  esac
+  line1="${line1} ${eff_col}[${effort}]${RESET}"
+fi
 
 line1="${line1} ${DIM}|${RESET} ${BOLD}${project}${RESET}${branch}"
 
