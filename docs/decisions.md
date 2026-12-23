@@ -4883,12 +4883,12 @@ Node の major がローカル開発は 24、CI は 22、Cloudflare Pages のビ
 版は範囲ではなく完全指定にする。
 
 - setup-node は完全指定の版が `actions/node-versions` の manifest に無ければ nodejs.org の配布物から直接取得するので、[129] で問題になった manifest の反映遅れを受けない
-- Cloudflare Pages のビルドも `.node-version` を読む（[build image](https://developers.cloudflare.com/pages/configuration/build-image/)）。fnm / nodenv / mise 等のバージョンマネージャも同じファイルを読む。nvm は `.nvmrc` しか読まない
+- Cloudflare Pages はこのプロジェクトのビルドで `.node-version` を読まないため、版はダッシュボードの環境変数 `NODE_VERSION` で指定する（下記追記）。fnm / nodenv / mise 等のバージョンマネージャは `.node-version` を読む。nvm は `.nvmrc` しか読まない
 
 ### トレードオフ
 
-- 今後のセキュリティリリースでは `.node-version` を手で上げる必要がある。[129] の範囲指定と違い、上げ忘れると CI もビルドも修正前の版で動き続ける。ただし書き換えは 1 か所で済み、[129] で却下した「4 箇所を手で書き換える」問題は起きない
-- Cloudflare Pages はダッシュボードの `NODE_VERSION` と `.node-version` の両方を読める。両方あるときの優先順位は公式 docs に記載が無いので、一元管理を徹底するなら `NODE_VERSION` をダッシュボードから外す
+- 今後のセキュリティリリースでは版を手で上げる必要がある。[129] の範囲指定と違い、上げ忘れると修正前の版で動き続ける。書き換えるのは `.node-version`（開発・CI）と Cloudflare Pages の `NODE_VERSION`（ビルド）の 2 か所だが、workflow は `.node-version` を参照するので、[129] で却下した「4 箇所を手で書き換える」問題は起きない
+- Cloudflare Pages のビルドにはダッシュボードの `NODE_VERSION`（本番とプレビューの両方）が必要である。Node を上げるときは `.node-version` と `NODE_VERSION` を同時に更新する。公開直後の版は、Cloudflare の node-build に定義が入るまでビルドが失敗しうる（下記追記）
 - `package.json` の `engines`（`>=22.12.0`）は変えない。`.node-version` は開発・CI・ビルドで使う版で、`engines` は動作を許容する下限という役割の違いがある
 
 ### 安全性
@@ -4898,8 +4898,15 @@ Node の major がローカル開発は 24、CI は 22、Cloudflare Pages のビ
 
 ### 却下した選択肢
 
-- **`node-version: 24.x` 等の範囲指定 + `check-latest: true` を workflow に書く**: CI 以外（Cloudflare Pages・ローカル）が読めず、版の置き場所が分散したままになる
-- **`.nvmrc` を使う**: setup-node と Cloudflare Pages は読めるが、`.node-version` のほうが読めるバージョンマネージャが多い。両方置くと 2 か所の同期が必要になる
+- **`node-version: 24.x` 等の範囲指定 + `check-latest: true` を workflow に書く**: workflow の指定はローカルのバージョンマネージャが読めず、開発と CI で版の置き場所が分散したままになる
+- **`.nvmrc` を使う**: setup-node は読めるが、`.node-version` のほうが読めるバージョンマネージャが多い。両方置くと 2 か所の同期が必要になる。Cloudflare Pages が `.nvmrc` を読むかは確認していない（`.node-version` は読まれなかった。下記追記）
+
+### 追記（2026-12-23）: Cloudflare Pages の版指定を訂正
+
+当初は「Cloudflare Pages のビルドも `.node-version` を読む」「一元管理を徹底するなら `NODE_VERSION` をダッシュボードから外す」としていたが、事実と違ったため上の記述を訂正した。根拠は 2026-10-21 の次の観測。
+
+- `NODE_VERSION` を外し、`.node-version` がある状態でビルドすると、ログは `Detected the following tools from environment: nodejs@22.22.0` で、ビルドイメージの既定版が使われた
+- その後 `NODE_VERSION=24.22.1` を設定すると 24.22.1 が読まれたが、node-build に 24.22.1 の定義がまだ無く（v5.4.61 で追加）、`node-build: definition not found` でビルドが失敗した
 
 ---
 

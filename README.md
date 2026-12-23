@@ -74,7 +74,7 @@
 - **フレームワーク**: [Astro](https://astro.build/)（バージョンは `package.json` を参照）
 - **UI**: [React](https://react.dev/) 19 + [Tailwind CSS](https://tailwindcss.com/) v4
 - **言語**: TypeScript
-- **ランタイム**: Node.js 24（開発・CI・ビルドで使う版は `.node-version` で指定）
+- **ランタイム**: Node.js 24（開発・CI で使う版は `.node-version`、Cloudflare Pages のビルドで使う版はダッシュボードの環境変数 `NODE_VERSION` で指定）
 - **対応 Node.js**: `^24.15.0`（依存関係の要件。通常の開発には `.node-version` を使用）
 
 ## 開発
