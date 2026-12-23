@@ -6090,7 +6090,7 @@ JWT デコーダー（閲覧・検証側）の対として、テスト用トー�
 
 **2026-12-23 | ステータス: 採用**
 
-- astro 7 が依存する `svgo@4.1.0` は `css-select@^6`・`css-what@^7` を指定しており、その下の domutils 3 系（high）と css-what 7 系（moderate）の advisory を修正版で解消できない。astro 最新（7.5.3）も同じ svgo を使い、`npm audit fix --force` は astro 5 へ戻すため使えない。
-- `overrides` で `svgo@4.1.0` 直下だけを `css-select@7.0.0`・`css-what@8.1.0` に固定し、domutils は css-select 7 の範囲で 4.1.2 に解決させる（[175] と同じく親のバージョンを固定した限定 override）。いずれも公開から 7 日を経ており `min-release-age=7` を満たす。
-- このサイトは astro の SVG 最適化を設定しておらず、svgo はビルドでも実行されない（ブラウザにも届かない）。経路の非到達とは別に、lockfile 上の対象版を解消するために固定する。メジャー更新の互換性は、svgo の `preset-default`（`<style>` の擬似クラス・子結合子を含むセレクタのインライン化）が従来どおり動くことで確認した。
+- astro 7 が依存する `svgo@4.1.0` は `css-select@^6`・`css-what@^7` を指定しており、その下の domutils 3 系（high）と css-what 7 系（moderate）の advisory（domutils: GHSA-42h4-gpjh-8xhf ほか、css-what: GHSA-4x64-245j-54h4 ほか）を修正版で解消できない。astro 最新（7.5.3）も同じ svgo を使い、`npm audit fix --force` は astro 5 へ戻すため使えない。
+- `overrides` で `svgo@4.1.0` 直下だけを `css-select@7.0.0`・`css-what@8.1.0` に固定し、domutils は css-select 7 の範囲（`^4.0.2`）で 4.1.2 に解決させる。範囲の下限 4.0.2 は対象版だが、lockfile が 4.1.2 を固定している（[175] と同じく親のバージョンを固定した限定 override）。いずれも公開から 7 日を経ており `min-release-age=7` を満たす。
+- このサイトは astro の SVG 最適化（`experimental.svgOptimizer`）を設定しておらず、svgo の最適化処理はビルドでも実行されない（ブラウザにも届かない）。ただしモジュールは `astro/config` の再エクスポート経由で build / dev のたびに読み込まれる。経路の非到達とは別に、lockfile 上の対象版を解消するために固定する。メジャー更新の互換性は、svgo の `preset-default`（`<style>` の擬似クラス・子結合子を含むセレクタのインライン化）が従来どおり動くことで確認した。
 - svgo が修正版の css-select / css-what を採用したリリースを出し、公開から 7 日を経たら、この override を削除する。親を `svgo@4.1.0` に固定しているので、svgo が上がると override は効かなくなる。
