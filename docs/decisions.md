@@ -4883,12 +4883,12 @@ Node の major がローカル開発は 24、CI は 22、Cloudflare Pages のビ
 版は範囲ではなく完全指定にする。
 
 - setup-node は完全指定の版が `actions/node-versions` の manifest に無ければ nodejs.org の配布物から直接取得するので、[129] で問題になった manifest の反映遅れを受けない
-- Cloudflare Pages のビルドも `.node-version` を読む（[build image](https://developers.cloudflare.com/pages/configuration/build-image/)）。fnm / nodenv / mise 等のバージョンマネージャも同じファイルを読む。nvm は `.nvmrc` しか読まない
+- Cloudflare Pages はこのプロジェクトのビルドで `.node-version` を読まないため、版はダッシュボードの環境変数 `NODE_VERSION` で指定する（下記追記）。fnm / nodenv / mise 等のバージョンマネージャは `.node-version` を読む。nvm は `.nvmrc` しか読まない
 
 ### トレードオフ
 
-- 今後のセキュリティリリースでは `.node-version` を手で上げる必要がある。[129] の範囲指定と違い、上げ忘れると CI もビルドも修正前の版で動き続ける。ただし書き換えは 1 か所で済み、[129] で却下した「4 箇所を手で書き換える」問題は起きない
-- Cloudflare Pages はダッシュボードの `NODE_VERSION` と `.node-version` の両方を読める。両方あるときの優先順位は公式 docs に記載が無いので、一元管理を徹底するなら `NODE_VERSION` をダッシュボードから外す
+- 今後のセキュリティリリースでは版を手で上げる必要がある。[129] の範囲指定と違い、上げ忘れると修正前の版で動き続ける。書き換えるのは `.node-version`（開発・CI）と Cloudflare Pages の `NODE_VERSION`（ビルド）の 2 か所だが、workflow は `.node-version` を参照するので、[129] で却下した「4 箇所を手で書き換える」問題は起きない
+- Cloudflare Pages のビルドにはダッシュボードの `NODE_VERSION`（本番とプレビューの両方）が必要である。Node を上げるときは `.node-version` と `NODE_VERSION` を同時に更新する。公開直後の版は、Cloudflare の node-build に定義が入るまでビルドが失敗しうる（下記追記）
 - `package.json` の `engines`（`>=22.12.0`）は変えない。`.node-version` は開発・CI・ビルドで使う版で、`engines` は動作を許容する下限という役割の違いがある
 
 ### 安全性
@@ -4898,8 +4898,15 @@ Node の major がローカル開発は 24、CI は 22、Cloudflare Pages のビ
 
 ### 却下した選択肢
 
-- **`node-version: 24.x` 等の範囲指定 + `check-latest: true` を workflow に書く**: CI 以外（Cloudflare Pages・ローカル）が読めず、版の置き場所が分散したままになる
-- **`.nvmrc` を使う**: setup-node と Cloudflare Pages は読めるが、`.node-version` のほうが読めるバージョンマネージャが多い。両方置くと 2 か所の同期が必要になる
+- **`node-version: 24.x` 等の範囲指定 + `check-latest: true` を workflow に書く**: workflow の指定はローカルのバージョンマネージャが読めず、開発と CI で版の置き場所が分散したままになる
+- **`.nvmrc` を使う**: setup-node は読めるが、`.node-version` のほうが読めるバージョンマネージャが多い。両方置くと 2 か所の同期が必要になる。Cloudflare Pages が `.nvmrc` を読むかは確認していない（`.node-version` は読まれなかった。下記追記）
+
+### 追記（2026-12-23）: Cloudflare Pages の版指定を訂正
+
+当初は「Cloudflare Pages のビルドも `.node-version` を読む」「一元管理を徹底するなら `NODE_VERSION` をダッシュボードから外す」としていたが、事実と違ったため上の記述を訂正した。根拠は 2026-10-21 の次の観測。
+
+- `NODE_VERSION` を外し、`.node-version` がある状態でビルドすると、ログは `Detected the following tools from environment: nodejs@22.22.0` で、ビルドイメージの既定版が使われた
+- その後 `NODE_VERSION=24.22.1` を設定すると 24.22.1 が読まれたが、node-build に 24.22.1 の定義がまだ無く（v5.4.61 で追加）、`node-build: definition not found` でビルドが失敗した
 
 ---
 
@@ -6085,3 +6092,12 @@ JWT デコーダー（閲覧・検証側）の対として、テスト用トー�
 - hook は `onFailure: "block"` で、失敗・タイムアウト時は Bash 呼び出しを止める（既定は fail open で、ask ルールのない gh api が素通りするため）。sandbox の `autoAllowBashIfSandboxed` は v2.1.345 以降 auto モードでは承認せず、ask を返す hook は他のモードでも確認を出す（公式ドキュメントの記述による。auto-allow との組み合わせは実機未確認）。
 - 境界: hook が確かめるのは PR の作成者・base・head・sha だけで、[195] の対象パッケージの限定やメジャー更新かどうかは見ない。どの PR をマージするかはルーティン側の判断で、歯止めは develop の必須チェック。head ブランチに第三者が push したかどうかも見ない。
 - Bash の hook もルールと同じく文字列の判定で、難読化した呼び出し（`gh $'\x61pi'`、変数展開、`g?` のようなグロブ等）までは止めない。これらは sandbox 内で動き、auto 以外のモードでは `autoAllowBashIfSandboxed` で確認なしに通りうる（以前の glob の ask でも同じ）。deny の `gh api * -X DELETE*` 等は残す。
+
+## [197] svgo の css-select / css-what を一時的に修正版へ固定する
+
+**2026-12-23 | ステータス: 採用**
+
+- astro 7 が依存する `svgo@4.1.0` は `css-select@^6`・`css-what@^7` を指定しており、その下の domutils 3 系（high）と css-what 7 系（moderate）の advisory（domutils: GHSA-42h4-gpjh-8xhf ほか、css-what: GHSA-4x64-245j-54h4 ほか）を修正版で解消できない。astro 最新（7.5.3）も同じ svgo を使い、`npm audit fix --force` は astro 5 へ戻すため使えない。
+- `overrides` で `svgo@4.1.0` 直下だけを `css-select@7.0.0`・`css-what@8.1.0` に固定し、domutils は css-select 7 の範囲（`^4.0.2`）で 4.1.2 に解決させる。範囲の下限 4.0.2 は対象版だが、lockfile が 4.1.2 を固定している（[175] と同じく親のバージョンを固定した限定 override）。いずれも公開から 7 日を経ており `min-release-age=7` を満たす。
+- このサイトは astro の SVG 最適化（`experimental.svgOptimizer`）を設定しておらず、svgo の最適化処理はビルドでも実行されない（ブラウザにも届かない）。ただしモジュールは `astro/config` の再エクスポート経由で build / dev のたびに読み込まれる。経路の非到達とは別に、lockfile 上の対象版を解消するために固定する。メジャー更新の互換性は、svgo の `preset-default`（`<style>` の擬似クラス・子結合子を含むセレクタのインライン化）が従来どおり動くことで確認した。
+- svgo が修正版の css-select / css-what を採用したリリースを出し、公開から 7 日を経たら、この override を削除する。親を `svgo@4.1.0` に固定しているので、svgo が上がると override は効かなくなる。
