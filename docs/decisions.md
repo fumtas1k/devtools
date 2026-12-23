@@ -4898,8 +4898,8 @@ Node の major がローカル開発は 24、CI は 22、Cloudflare Pages のビ
 
 ### 却下した選択肢
 
-- **`node-version: 24.x` 等の範囲指定 + `check-latest: true` を workflow に書く**: CI 以外（Cloudflare Pages・ローカル）が読めず、版の置き場所が分散したままになる
-- **`.nvmrc` を使う**: setup-node と Cloudflare Pages は読めるが、`.node-version` のほうが読めるバージョンマネージャが多い。両方置くと 2 か所の同期が必要になる
+- **`node-version: 24.x` 等の範囲指定 + `check-latest: true` を workflow に書く**: workflow の指定はローカルのバージョンマネージャが読めず、開発と CI で版の置き場所が分散したままになる
+- **`.nvmrc` を使う**: setup-node は読めるが、`.node-version` のほうが読めるバージョンマネージャが多い。両方置くと 2 か所の同期が必要になる。Cloudflare Pages が `.nvmrc` を読むかは確認していない（`.node-version` は読まれなかった。下記追記）
 
 ### 追記（2026-12-23）: Cloudflare Pages の版指定を訂正
 
