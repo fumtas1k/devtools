@@ -6,7 +6,7 @@ paths:
 
 # UI 実装・E2E 詳細規約
 
-UI コンポーネントの変更時と、Playwright で UI 確認・E2E テストを書く際に参照する。色・角丸の使用制限と `@layer components` の variant 制約は `.agents/rules/common.md` 7 章が正本。DADS の値は `dads-design-system` skill を参照。
+UI コンポーネントの変更時と、Playwright で UI 確認・E2E テストを書く際に参照する。色・角丸の使用制限は `.agents/rules/common.md` 7 章が正本。DADS の値は `dads-design-system` skill を参照。
 
 ---
 
@@ -47,7 +47,7 @@ UI コンポーネントの変更時と、Playwright で UI 確認・E2E テス�
 
 ### 2.1 ホバー・フォーカス時の色変化
 
-`style` 属性・`element.style` は使えない（common.md 7 章）。ホバー / 状態色は `src/styles/components/`（ツール固有なら `src/styles/tools/`）の `@layer components` に `:hover` / `[aria-pressed="true"]` 擬似クラスごと semantic class を定義し、`className` で適用する（`hover:` variant が使えない理由は common.md 7.1 章）。
+`style` 属性・`element.style` は使えない（common.md 7 章）。ホバー / 状態色は `src/styles/components/`（ツール固有なら `src/styles/tools/`）の `@layer components` に `:hover` / `[aria-pressed="true"]` 擬似クラスごと semantic class を定義し、`className` で適用する（`hover:` variant が使えない理由は 2.8 節）。
 
 - 既存例: `.btn-clear`（透過 → `--color-bg-subtle`）、`ActionButton` の `.btn-action--{variant}`
 - ボタンの hover は **`:hover:not(:disabled)` と `:focus-visible:not(:disabled)` を同じ視覚反応で定義**する（キーボード利用者にも同等のフィードバックを出し、disabled 時は反応させない）
@@ -84,6 +84,18 @@ UI コンポーネントの変更時と、Playwright で UI 確認・E2E テス�
 ### 2.7 ボタンサイズの使い分け
 
 操作ボタン（`ActionButton` / `DownloadButton` / `FileInputButton`）は compact（36px）が基本で、既定のまま使う。入力欄（48px）と横に並ぶときだけ `ActionButton` に `size="field"`（48px）を指定する。トグルは compact ボタンと並ぶとき `ToggleGroup size="sm"` にする（根拠 `docs/decisions.md [168]`）。
+
+### 2.8 `@layer components` の手書き class は variant 非対応
+
+`src/styles/components/` と `src/styles/tools/` の `@layer components` 内で手書き定義した class に `hover:` / `focus:` / `aria-pressed:` 等を付けても CSS rule が生成されず、silent regression する（PR #277）。`@theme` 由来の utility は variant 対応する。
+
+hover 等が必要なら、専用 class を `:hover` 擬似クラスごと `@layer components` に定義する（`.btn-clear` / `.hover-bg-subtle` 等）。追加後は `npm run build` して `dist/_astro/BaseLayout.*.css` に rule が出ているか確認する。
+
+### 2.9 Tailwind の scan 除外と CSS ファイルの追加
+
+`src/styles/global.css` の `@source not` 群（対象と理由は同ファイルのコメントが正本）は、実装コード以外に書かれた class 名が本番 CSS に混入するのを防いでいる。不要に見えても削除しない。実装コード以外のディレクトリを新設したら同じ箇所に足す。
+
+`@source not` は `global.css` にだけ置く（パスが `global.css` 基準で、`tests/meta/tailwind-source-exclusions.test.ts` もそこを検査する）。`src/styles/` は Tailwind の scan 対象なので、md（README 等）を置かない。CSS ファイルを足したら `global.css` に `@import` する（漏れは `tests/meta/styles-imports.test.ts` が検出する）。
 
 ---
 
