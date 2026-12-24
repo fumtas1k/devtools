@@ -6101,3 +6101,13 @@ JWT デコーダー（閲覧・検証側）の対として、テスト用トー�
 - `overrides` で `svgo@4.1.0` 直下だけを `css-select@7.0.0`・`css-what@8.1.0` に固定し、domutils は css-select 7 の範囲（`^4.0.2`）で 4.1.2 に解決させる。範囲の下限 4.0.2 は対象版だが、lockfile が 4.1.2 を固定している（[175] と同じく親のバージョンを固定した限定 override）。いずれも公開から 7 日を経ており `min-release-age=7` を満たす。
 - このサイトは astro の SVG 最適化（`experimental.svgOptimizer`）を設定しておらず、svgo の最適化処理はビルドでも実行されない（ブラウザにも届かない）。ただしモジュールは `astro/config` の再エクスポート経由で build / dev のたびに読み込まれる。経路の非到達とは別に、lockfile 上の対象版を解消するために固定する。メジャー更新の互換性は、svgo の `preset-default`（`<style>` の擬似クラス・子結合子を含むセレクタのインライン化）が従来どおり動くことで確認した。
 - svgo が修正版の css-select / css-what を採用したリリースを出し、公開から 7 日を経たら、この override を削除する。親を `svgo@4.1.0` に固定しているので、svgo が上がると override は効かなくなる。
+
+## [198] エージェント規約から旧モデル前提の記述を外し、UI 規約は対象ファイルを扱うときだけ読み込む
+
+**2026-12-24 | ステータス: 採用**
+
+- 出力量と委譲の規約は Claude Opus 5 の既定挙動（出力が長い / 委譲に積極的）を前提にしていた。`opus[1m]` の解決先が Opus 5.6 に移り、公式ガイドでは 5.5 より簡潔に書くとされるため、モデルの癖の説明と一般的な心得を外す。PR 本文の構成、AI 利用の記録、事故から得た手順は Codex も読むので残す。
+- `.claude/rules/` は `@import` なしで自動で読み込まれるため、`CLAUDE.md` の重複した `@import` を外す。
+- `.agents/rules/ui-conventions.md` は常時読み込みの約 4 分の 1 を占めるが UI 以外の作業では使わない。frontmatter に `paths` を付け、`.claude/rules/` から symlink して、一致するファイルを扱うときだけ読み込む。正本は `.agents/rules/` のままで、Codex は従来どおり `AGENTS.md` の指示で読む。
+- `paths` の読み込みは一致するファイルに触れた後になるため、UI の新規設計では最初の編集前に自分で読むよう `CLAUDE.md` に書く。
+- `codex review` のモデル指定（[126] の `gpt-6-astra`）を外し、`~/.codex/config.toml` の設定に従う。ID を固定すると新しい世代が出ても旧モデルでレビューし続けるため。effort は `high` の指定を残し、非推奨になった `-c model_reasoning_effort` を `--effort` に替える。
