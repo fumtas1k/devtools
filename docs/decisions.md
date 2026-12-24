@@ -6132,3 +6132,13 @@ JWT デコーダー（閲覧・検証側）の対として、テスト用トー�
 - 残した理由: `receiving-code-review` は `CLAUDE.md` の Codex レビュー手順が参照する。`systematic-debugging` の原因調査の手順は規約にも標準機能にもない。後者は、診断例が秘密値を出力しないよう直した v7.1.0 に更新する。
 - [108] の「14 件を開発ワークフローの前提にする」判断を見直す（vendor 方式は続ける）。`brainstorming` の Visual Companion とその認証テストは削除する。
 - 残した本文には廃止した skill への参照があるが、upstream との一致を保つため編集しない（#1065）。
+
+## [201] Claude の hook をプロジェクトのルート起点で登録する
+
+**2026-12-24 | ステータス: 採用**
+
+- hook は現在の作業フォルダで動くため、相対パスで登録するとサブフォルダへの `cd` 後にスクリプトが見つからない。`gh-api-guard.mjs` は `onFailure: "block"`（[196]）なので、以後の Bash がすべて止まった（#1069）。
+- PreToolUse の 2 件は、公式が勧める `args` 形式と `${CLAUDE_PROJECT_DIR}` で登録する。引用符が要らず、空白を含むパスでも動く。`session-install.sh` は中でも相対パスを使うため、`cd "$CLAUDE_PROJECT_DIR"` してから起動する。
+- `onFailure: "block"` と判定の内容は変えない。変数が解決できない場合も Bash が止まり、判定なしでは通らない。
+- `tests/meta/gh-api-guard.test.ts` が、登録どおりの引数でサブフォルダから起動しても判定が効くことと、相対パスの登録が混ざらないことを検査する。
+- statusLine は変えない。表示だけの機能で、`CLAUDE_PROJECT_DIR` が使えるかを公式ドキュメントで確認できていない。

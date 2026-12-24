@@ -214,17 +214,80 @@ describe('陽性対照: マージの形でも PR の中身が対象外なら ask
   });
 });
 
+type HookDef = { command: string; args?: string[]; onFailure?: string };
+type HookEntry = { matcher: string; hooks: HookDef[] };
+
+// プロジェクトのルートを指さない hook を返す。hook はセッションの現在の作業フォルダで動くため、
+// 相対パスだとサブフォルダへの cd 後にスクリプトが見つからない（#1069）。
+function hooksWithoutProjectDir(hooks: Record<string, HookEntry[]>): string[] {
+  return Object.values(hooks)
+    .flat()
+    .flatMap((e) => e.hooks)
+    .map((h) => [h.command, ...(h.args ?? [])].join(' '))
+    .filter((c) => c.includes('.claude/') && !/\$\{?CLAUDE_PROJECT_DIR\b/.test(c));
+}
+
 describe('settings.json の登録', () => {
   const settings = JSON.parse(readFileSync(resolve(repoRoot, '.claude/settings.json'), 'utf8'));
+  const guard = (settings.hooks.PreToolUse as HookEntry[])
+    .find((e) => e.matcher === 'Bash|Monitor')
+    ?.hooks.find((h) => [h.command, ...(h.args ?? [])].join(' ').includes('gh-api-guard.mjs'));
+
+  // 登録どおりの引数で、サブフォルダから起動する（変数の置換は Claude Code が行う）。
+  function runRegistered(args: string[], command: string) {
+    writeFileSync(prFile, '');
+    const out = execFileSync(
+      'node',
+      args.map((a) => a.replaceAll('${CLAUDE_PROJECT_DIR}', repoRoot)),
+      {
+        cwd: resolve(repoRoot, '.agents/skills'),
+        input: JSON.stringify({ tool_name: 'Bash', tool_input: { command } }),
+        encoding: 'utf8',
+        stdio: 'pipe',
+        env: {
+          ...process.env,
+          PATH: `${stubDir}:${process.env.PATH ?? ''}`,
+          GUARD_TEST_PR: prFile,
+        },
+      }
+    );
+    return out === '' ? 'none' : JSON.parse(out).hookSpecificOutput.permissionDecision;
+  }
 
   it('Bash の PreToolUse に hook を登録し、失敗時は止める', () => {
-    const entries = settings.hooks.PreToolUse as {
-      matcher: string;
-      hooks: { command: string; onFailure?: string }[];
-    }[];
-    const entry = entries.find((e) => e.matcher === 'Bash|Monitor');
-    const h = entry?.hooks.find((x) => x.command === 'node .claude/scripts/gh-api-guard.mjs');
-    expect(h?.onFailure).toBe('block');
+    expect(guard).toMatchObject({
+      command: 'node',
+      args: ['${CLAUDE_PROJECT_DIR}/.claude/scripts/gh-api-guard.mjs'],
+      onFailure: 'block',
+    });
+  });
+
+  it('サブフォルダからでも、書き込みは ask、読み取りは allow になる', () => {
+    expect(runRegistered(guard?.args ?? [], `gh api -X POST ${R}/issues`)).toBe('ask');
+    expect(runRegistered(guard?.args ?? [], `gh api ${R}/pulls`)).toBe('allow');
+  });
+
+  it('陽性対照: 相対パスの登録はサブフォルダから起動できない', () => {
+    expect(() => runRegistered(['.claude/scripts/gh-api-guard.mjs'], 'ls')).toThrow(
+      /Cannot find module/
+    );
+  });
+
+  it('どの hook もプロジェクトのルート起点で登録する', () => {
+    expect(hooksWithoutProjectDir(settings.hooks)).toEqual([]);
+  });
+
+  it('陽性対照: 相対パスの hook を検出する', () => {
+    const hooks = [
+      { command: 'bash .claude/scripts/a.sh' },
+      { command: 'node', args: ['.claude/scripts/b.mjs'] },
+      { command: 'node', args: ['${CLAUDE_PROJECT_DIR}/.claude/scripts/c.mjs'] },
+      { command: 'cd "$CLAUDE_PROJECT_DIR" && bash .claude/scripts/d.sh' },
+    ];
+    expect(hooksWithoutProjectDir({ PreToolUse: [{ matcher: 'Bash', hooks }] })).toEqual([
+      'bash .claude/scripts/a.sh',
+      'node .claude/scripts/b.mjs',
+    ]);
   });
 
   // ask ルールは hook の allow より優先されるので、gh api の ask ルールが残っていると

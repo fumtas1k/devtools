@@ -23,7 +23,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash .claude/scripts/session-install.sh"
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && bash .claude/scripts/session-install.sh"
           }
         ]
       }
@@ -34,7 +34,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash .claude/scripts/test-edit-context.sh"
+            "command": "bash",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/scripts/test-edit-context.sh"]
           }
         ]
       },
@@ -43,7 +44,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node .claude/scripts/gh-api-guard.mjs",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/scripts/gh-api-guard.mjs"],
             "timeout": 30,
             "onFailure": "block"
           }
