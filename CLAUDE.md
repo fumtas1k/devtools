@@ -14,7 +14,7 @@ Claude Code 固有の補足は `.claude/rules/` に置く（`@import` しなく�
 
 ### 実装後の Codex レビュー
 
-コード変更を伴う作業は、PR 作成前に `codex review --base origin/develop -c model="gpt-6-astra" -c model_reasoning_effort="high"` を**単独で**実行する（`cd` 前置・パイプ・リダイレクトを付けると `sandbox.excludedCommands` に一致せず起動に失敗する）。指摘は `receiving-code-review` skill の基準で精査して対応してから PR を作る。docs のみの変更は対象外。`.agents/rules/common.md` 6.9 節の reviewer subagent はこれで置き換える。
+コード変更を伴う作業は、PR 作成前に `codex review --base origin/develop -c model_reasoning_effort="high"` を**単独で**実行する（`cd` 前置・パイプ・リダイレクトを付けると `sandbox.excludedCommands` に一致せず起動に失敗する）。指摘は `receiving-code-review` skill の基準で精査して対応してから PR を作る。モデルは指定せず `~/.codex/config.toml` の設定に従う（ID を固定すると旧世代のまま残るため）。docs のみの変更は対象外。`.agents/rules/common.md` 6.9 節の reviewer subagent はこれで置き換える。
 
 `codex` が使えない環境（Claude Code on the web 等）では、Opus のサブエージェントを effort high 以上で起動してレビューさせる（Agent tool の `model: "opus"` / `effort: "high"`）。読み取り専用で、指摘は重大度・該当箇所・根拠付きで報告させる。
 
