@@ -30,7 +30,7 @@ Claude Code 固有の補足は `.claude/rules/` に置く（`@import` しなく�
 ## プラグイン / vendor skill
 
 - 共有プラグインは `.claude/settings.json` の `enabledPlugins` に宣言する（`context7` / `claude-md-management`）。cloud では宣言だけでロードされず、SessionStart hook は条件付きで install を試行する。成功やロードは別途確認する → `docs/setup/plugins.md`。
-- superpowers はプラグインではなく `.agents/skills/` に vendor 済み（`skills-lock.json` 管理、出典は `.agents/skills/README.md`）。
+- superpowers 由来の skill はプラグインではなく、`receiving-code-review` と `systematic-debugging` の 2 件だけを `.agents/skills/` に vendor している（`skills-lock.json` 管理、出典は `.agents/skills/README.md`）。
 - UI のデザイン判断は `dads-design-system` skill を使う（frontend-design は使わない。`docs/decisions.md [134]`）。
 - セットアップ・トラブルシュート → `docs/setup/plugins.md`
 

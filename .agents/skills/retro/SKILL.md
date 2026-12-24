@@ -61,7 +61,7 @@ playbook・skill・`.agents/rules/ui-conventions.md` に置く（常時読み込
 承認された変更のみ `chore/retro-<topic>` ブランチ（**origin/develop 起点**を明示）で実装し、
 `--base develop` で PR を作成する（.agents/rules/common.md 6 章／`docs/playbooks/pr-creation.md` 準拠）。
 本文は必ずファイル経由（`--body-file`）で渡す。
-(c) skill 化提案が承認された場合は `writing-skills` スキルに委譲する。
+(c) の skill を作るときは、description には発動条件だけを書き、手順を要約しない。
 
 ## やらないこと
 
