@@ -12,14 +12,10 @@
 
 ### 1.1 出力量の規律
 
-現行世代のモデルは既定で応答もドキュメントも長くなり、effort / thinking 設定では可視出力の長さは縮まない。
-
 - **PR 本文**: 短い見出しと箇条書きで項目を分け、1 項目に 1 論点を簡潔に書く。目的・変更内容・検証結果を記載し、スコープ外・残課題・リスク・未実行理由は該当時に残す。同じ内容を二度書かず、定型見出しを埋めるための水増しをしない（具体的な構成 → `docs/playbooks/pr-creation.md` 4 章）
 - **AI 利用の PR 記録**: AI が設計・実装・レビューを担った場合は、既存の「変更内容」「検証結果」に担当範囲、実行した検証と未確認事項を短く記す。ツール・モデルは判明していて公開できる範囲で記し、既存の記録で確認できる情報は重ねて書かない。会話全文や生ログは貼らない。検証が未実施なら理由も記す（[DS-930] 1.4.3 節）。
 - **plan / spec / `docs/agent-lessons.md`**: 次の行動を変える情報だけを残す（lessons は「現象 / 根本原因 / 対処 / 関連」に収める）
-- **会話応答**: 結論を最初の 1 文に置く。短さより読みやすさを優先し、削るなら情報の選別で削る（矢印連結や断片文への圧縮はしない）
-
-出典 → [Prompting Claude Opus 5](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5)
+- **会話応答**: 結論を最初の 1 文に置く
 
 ---
 
@@ -137,18 +133,14 @@ pixel diff が小さくても（例: 0.07%）「微小だから baseline 更新�
 
 ### 6.9 サブエージェント運用
 
-委譲には「context 再構築 → 作業 → 報告 → 親が再読」の往復コストが乗る。次のケースでは委譲しない:
-
-- 親が数回の tool 呼び出しで完結できる作業
-- 検証・ダブルチェック目的（検証は親のループ内で行う）
-- 1 体で足りる作業への並列投入（並列は独立かつ相応の規模があるトラックに限る）
+親が数回の tool 呼び出しで完結できる作業と、検証・ダブルチェックだけの作業は委譲しない（下記のレビューを除く）。
 
 **reviewer subagent（`requesting-code-review` skill）は複数ファイルにまたがる機能追加 / セキュリティ関連の変更に限定する**（skill 側の「mandatory」記述より本規約が優先）。Claude Code は代わりに Codex レビューを必須とする（`CLAUDE.md`）。
 
 委譲するとき:
 
 - 委譲の前に計画（10 章の ATC か plan）を書く。範囲・共通部品の既定値など設計判断は親が決め、必要ならユーザーと合意してから渡す。判断を subagent に預けない（PR #916 で計画なしに渡し、範囲の認識がユーザーとずれて実装をやり直した）
-- 目的・制約・完了条件・スコープ外を初回プロンプトで完結させ、矛盾する設計指示を混ぜない（PR #217 で「memo 化した派生値を依存配列に保つ」と「依存配列を一次入力に展開する」の併記が `eslint-disable` 2 箇所の実装になった）。両論併記が避けられないなら「`eslint-disable` は使わず、それで済まない設計なら知らせる」と明記する
+- 目的・制約・完了条件・スコープ外を初回プロンプトで完結させ、矛盾する設計指示を混ぜない（PR #217）
 - 親は初回指示に作業 worktree の絶対ルートを明記する。子は編集前に `pwd` で現在地を確認し、`git rev-parse --show-toplevel` の結果を親の指定ルートと照合する。異なる場合は指定ルートへ移動して再確認し、解消しなければ編集せず親に報告する。`Edit` / `Write` には指定 worktree 配下の絶対パスを使う
 - 完了報告は依頼項目ごとに「実装 / 既存で十分 / スキップ理由」を要求し、親が依頼数と突き合わせる（PR #218 で 3 件中 1 件のみ実装で「完了」報告）
 - 子がコミットした場合は完了報告に最終 commit SHA とそのコミットが存在する branch 名を明記し、親が push 対象と照合する。コミットしていない場合は未コミットと明記する
@@ -163,10 +155,9 @@ Tailwind の **primitive scale のカラークラス**（`text-blue-500` / `bg-r
 
 - `@theme` 登録の **semantic token** の auto-utility（`text-primary` / `text-success` 等）は使ってよい。判断基準は「token 名から用途が読み取れるか」。
 - それ以外の色は `src/styles/components/color.css` の意味クラス（`bg-subtle` / `alert-success` 等）を使う。無ければ先に意味クラスを追加する。新しいクラスの置き場所（`components/` か `tools/` か、レイヤー外か）の判断基準は `src/styles/global.css` 冒頭のコメントにある。
-- Astro の既存 `style="var(--color-*)"` は [#289](https://github.com/fumtas1k/devtools/issues/289) で移行済み（`src/**/*.astro` に `style="` は無い）。新規は React と同じ意味クラスを使う。
 - 角丸はコントロール `rounded-md`（8px）、カード・パネル `rounded-lg`（12px）。`rounded-xl` は使わない（`docs/decisions.md [139]` / `[148]`）。
 
-- **`style={{}}` / `element.style` の書き換えは用途を問わず禁止**（issue #176 で全廃済み。SSR される `style` 属性は、色以外でも本番 CSP（`style-src` に `'unsafe-inline'` なし）に違反する）。
+- **`style` 属性（`style={{}}` / Astro の `style="..."`）と `element.style` の書き換えは用途を問わず禁止**（本番 CSP の `style-src` に違反する。`src/components/` の tsx と `.astro` は `src/utils/__tests__/inline-style-migration.test.ts` が検出）。
 
 UI 変更時は **PC (1280x800)** と **スマホ (390x844)** の両方でスクリーンショットを撮って目視確認する（手順 → `.agents/rules/ui-conventions.md` 3 章）。
 

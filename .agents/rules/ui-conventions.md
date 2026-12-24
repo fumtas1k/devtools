@@ -1,3 +1,9 @@
+---
+paths:
+  - 'src/**/*.{tsx,astro,css}'
+  - 'tests/e2e/**/*.ts'
+---
+
 # UI 実装・E2E 詳細規約
 
 UI コンポーネントの変更時と、Playwright で UI 確認・E2E テストを書く際に参照する。色・角丸の使用制限と `@layer components` の variant 制約は `.agents/rules/common.md` 7 章が正本。DADS の値は `dads-design-system` skill を参照。
@@ -22,6 +28,18 @@ UI コンポーネントの変更時と、Playwright で UI 確認・E2E テス�
 | `StatusBadge`         | 状態を表す filled ピルバッジ（tone: error/success/warning/info）。`decorative` prop で `aria-hidden` を付与し、隣接する通知バナー等が意味を担保する文脈での二重読み上げを抑制できる                                                                                                 |
 | `ChipLabel`           | アウトライン型ラベルチップ（tone: error/info/neutral、任意 icon）                                                                                                                                                                                                                   |
 | `RemoveButton`        | 繰り返しリストの行・カードを取り除くアイコンのみの × ボタン。`label` 必須。クリア・閉じるには使わない                                                                                                                                                                               |
+| `ActionButton`        | 汎用の操作ボタン（variant: primary/secondary/text/danger、`loading` 対応）。サイズは 2.7 節                                                                                                                                                                                         |
+| `ClearButton`         | 入力や結果のクリアボタン                                                                                                                                                                                                                                                            |
+| `SampleButton`        | サンプル入力ボタン。配置は 2 章「サンプルボタンの配置」                                                                                                                                                                                                                             |
+| `SampleInputGroup`    | 1 回のサンプル入力で同時に埋まる複数欄をまとめるグループ                                                                                                                                                                                                                            |
+| `BareInput`           | ラベルなしの入力欄（グリッド内など）。通常は `InputField` を使う                                                                                                                                                                                                                    |
+| `Select`              | プルダウン選択                                                                                                                                                                                                                                                                      |
+| `CountInput`          | 生成数の入力欄と生成ボタンのセット                                                                                                                                                                                                                                                  |
+| `OutputField`         | ラベル・コピーボタン付きの読み取り専用出力欄                                                                                                                                                                                                                                        |
+| `ResultTable`         | 列定義から描画する結果テーブル                                                                                                                                                                                                                                                      |
+| `Section`             | 見出しと右側の任意要素を持つセクション                                                                                                                                                                                                                                              |
+| `ProgressBar`         | 上限に対する進捗バー（超過表示あり）                                                                                                                                                                                                                                                |
+| `StatusIcon`          | 状態アイコン（success/error/warning/info）                                                                                                                                                                                                                                          |
 
 ---
 
@@ -29,7 +47,7 @@ UI コンポーネントの変更時と、Playwright で UI 確認・E2E テス�
 
 ### 2.1 ホバー・フォーカス時の色変化
 
-CSP で `style-src 'unsafe-inline'` を撤去済み（issue #176）のため、JSX の `style={{}}` と `e.currentTarget.style.X = Y` は用途を問わず使わない。ホバー / 状態色は `src/styles/components/`（ツール固有なら `src/styles/tools/`）の `@layer components` に `:hover` / `[aria-pressed="true"]` 擬似クラスごと semantic class を定義し、`className` で適用する（`hover:` variant が使えない理由は common.md 7.1 章）。
+`style` 属性・`element.style` は使えない（common.md 7 章）。ホバー / 状態色は `src/styles/components/`（ツール固有なら `src/styles/tools/`）の `@layer components` に `:hover` / `[aria-pressed="true"]` 擬似クラスごと semantic class を定義し、`className` で適用する（`hover:` variant が使えない理由は common.md 7.1 章）。
 
 - 既存例: `.btn-clear`（透過 → `--color-bg-subtle`）、`ActionButton` の `.btn-action--{variant}`
 - ボタンの hover は **`:hover:not(:disabled)` と `:focus-visible:not(:disabled)` を同じ視覚反応で定義**する（キーボード利用者にも同等のフィードバックを出し、disabled 時は反応させない）
@@ -57,7 +75,7 @@ CSP で `style-src 'unsafe-inline'` を撤去済み（issue #176）のため、J
 
 ### 2.5 live region は小さい要素に限定する
 
-リアルタイム変換系ツールで、結果領域全体に `aria-live` / `role="status"` を付けない（1 文字編集ごとに全体が再アナウンスされる）。「結果の 1 行要約」など小さく安定した要素だけを live region にする。`role="status"` は暗黙で `aria-live="polite"` を持つので併記しない（PR #746）。`JwtDecoder` は結果領域全体を live region にしたまま未改修なので、踏襲しない。
+リアルタイム変換系ツールで、結果領域全体に `aria-live` / `role="status"` を付けない（1 文字編集ごとに全体が再アナウンスされる）。「結果の 1 行要約」など小さく安定した要素だけを live region にする。`role="status"` は暗黙で `aria-live="polite"` を持つので併記しない（PR #746）。短い通知だけを sr-only の要素で読み上げる例は `JwtDecoder`。
 
 ### 2.6 操作要素は 44×44px
 
