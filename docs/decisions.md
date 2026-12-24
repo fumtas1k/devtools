@@ -6120,3 +6120,15 @@ JWT デコーダー（閲覧・検証側）の対として、テスト用トー�
 - ツール追加の手順は `docs/playbooks/tool-addition.md`、委譲の手順は `docs/playbooks/subagent-delegation.md`、CSS の制約の詳細は `ui-conventions.md` 2.8 / 2.9 章、教訓の整理基準は `retro` skill に置く。いずれも Codex から読める場所にする。
 - `common.md` には章番号と、読む条件・結論だけを残す。CSS のコメント等にある `§7.1` の参照はそのまま有効。委譲するかどうかの判断と reviewer subagent の範囲は、委譲の前に必要なので `common.md` に残す。
 - 規約は事故のたびに増えるため、`common.md` に足す前にテスト・hook での強制や playbook 等への配置を検討する基準を 11 章に加える。
+
+## [200] superpowers 由来の skill を 14 件から 2 件に絞る
+
+**2026-12-24 | ステータス: 採用**
+
+- 背景: [108] で vendor した 14 件は、規約や標準機能との重複と食い違いがあった。`finishing-a-development-branch` の PR 作成手順は base 指定がなく本文を引数で渡し（common.md 6.1 / 6.3）、`subagent-driven-development` はタスクごとに reviewer を起動し（6.9）、計画・worktree・レビューは plan mode や Codex レビューと重なる。
+- 使用記録は 2026-11-09 以降に残る main checkout の 4 セッションで、14 件の呼び出しは 1 回（`receiving-code-review`）だけだった。Orca worktree のセッションは数えておらず、Codex 側は未調査。
+- 決断: 12 件を廃止し、`receiving-code-review` と `systematic-debugging` を残す。必要な要点だけを `docs/playbooks/subagent-delegation.md` と `retro` skill に移す。修正前のコードで fail することの確認は `test-gates` に既にある。
+- 更新ではなく廃止にした理由: 最新の v7.1.0 でもタスクごとのレビューなど規約との重複・食い違いが残り、追加された script のレビュー負担が増える。`brainstorming` の最新版は既定で外部画像を読み込む。
+- 残した理由: `receiving-code-review` は `CLAUDE.md` の Codex レビュー手順が参照する。`systematic-debugging` の原因調査の手順は規約にも標準機能にもない。後者は、診断例が秘密値を出力しないよう直した v7.1.0 に更新する。
+- [108] の「14 件を開発ワークフローの前提にする」判断を見直す（vendor 方式は続ける）。`brainstorming` の Visual Companion とその認証テストは削除する。
+- 残した本文には廃止した skill への参照があるが、upstream との一致を保つため編集しない（#1065）。

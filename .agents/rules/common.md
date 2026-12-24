@@ -125,7 +125,7 @@ pixel diff が小さくても（例: 0.07%）「微小だから baseline 更新�
 
 親が数回の tool 呼び出しで完結できる作業と、検証・ダブルチェックだけの作業は委譲しない（下記のレビューを除く）。
 
-**reviewer subagent（`requesting-code-review` skill）は複数ファイルにまたがる機能追加 / セキュリティ関連の変更に限定する**（skill 側の「mandatory」記述より本規約が優先）。Claude Code は代わりに Codex レビューを必須とする（`CLAUDE.md`）。
+**reviewer subagent は複数ファイルにまたがる機能追加 / セキュリティ関連の変更に限定する**。Claude Code は代わりに Codex レビューを必須とする（`CLAUDE.md`）。
 
 委譲するときは、先に `docs/playbooks/subagent-delegation.md` を読む（計画と設計判断は親が持つ、worktree の照合、完了報告の突き合わせ）。
 
