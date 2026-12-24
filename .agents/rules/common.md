@@ -64,17 +64,7 @@
 
 ## 5. ツール追加・実装フロー
 
-1. `src/components/tools/ToolName.tsx` を作成
-2. `src/pages/tools/tool-slug.astro` を作成（`client:load` で React コンポーネントをマウント）
-3. `src/data/tools.ts` の `toolEntries` にエントリを追加（slug / name / description / category / yomi）。表示順は `yomi`（ひらがな）の五十音順で自動ソートされる
-4. `src/components/ui/ToolIcon.astro` にアイコン（SVG、`{...attrs}` 展開・`currentColor` 方式）を追加。漏れは `tests/meta/tool-icon-coverage.test.ts` が検出
-5. `tests/e2e/visual-regression-pages.ts` の `PAGES` に `/tools/<slug>` を追加。漏れは `tests/meta/vrt-pages-coverage.test.ts` が検出
-   - baseline は CI の `Update Visual Regression Baseline` workflow（`workflow_dispatch`）で生成する。mac とのフォント描画差があるためローカル生成は不可。エージェントが起動できるかはトークン権限次第（Claude Code on the web は不可 → `.claude/rules/github-web-session.md`）
-   - この workflow は対象ブランチへ直接コミットを push するので、その後ローカルから push する前に `git pull --rebase origin <branch>` する
-6. 4 章に従い `README.md` / `SPEC.md` / `docs/decisions.md` を更新
-7. `docs/tool-candidates.md` 由来のツールは、マージ時に該当行の「状態」列へ ✅ と PR 番号を記載
-
-入力欄・ボタン・エラー表示等を作る前に `src/components/ui/` の共通コンポーネントを確認する（一覧は `.agents/rules/ui-conventions.md`）。
+ツールの追加・削除・slug 変更は `docs/playbooks/tool-addition.md` の手順に従う（着手前に読む）。
 
 ---
 
@@ -137,15 +127,7 @@ pixel diff が小さくても（例: 0.07%）「微小だから baseline 更新�
 
 **reviewer subagent（`requesting-code-review` skill）は複数ファイルにまたがる機能追加 / セキュリティ関連の変更に限定する**（skill 側の「mandatory」記述より本規約が優先）。Claude Code は代わりに Codex レビューを必須とする（`CLAUDE.md`）。
 
-委譲するとき:
-
-- 委譲の前に計画（10 章の ATC か plan）を書く。範囲・共通部品の既定値など設計判断は親が決め、必要ならユーザーと合意してから渡す。判断を subagent に預けない（PR #916 で計画なしに渡し、範囲の認識がユーザーとずれて実装をやり直した）
-- 目的・制約・完了条件・スコープ外を初回プロンプトで完結させ、矛盾する設計指示を混ぜない（PR #217）
-- 親は初回指示に作業 worktree の絶対ルートを明記する。子は編集前に `pwd` で現在地を確認し、`git rev-parse --show-toplevel` の結果を親の指定ルートと照合する。異なる場合は指定ルートへ移動して再確認し、解消しなければ編集せず親に報告する。`Edit` / `Write` には指定 worktree 配下の絶対パスを使う
-- 完了報告は依頼項目ごとに「実装 / 既存で十分 / スキップ理由」を要求し、親が依頼数と突き合わせる（PR #218 で 3 件中 1 件のみ実装で「完了」報告）
-- 子がコミットした場合は完了報告に最終 commit SHA とそのコミットが存在する branch 名を明記し、親が push 対象と照合する。コミットしていない場合は未コミットと明記する
-- subagent が `package.json` を変えたら、`git diff origin/develop --name-only` に `package-lock.json` も含まれるか親が確認する。漏れていれば `npm install --package-lock-only --cache "$TMPDIR/npm-cache" --no-audit --no-fund` で同期し、別コミットで push する（PR #181）
-- `gh pr edit` 等の ask 経路は subagent から非対話 deny されるので親が引き取る（PR #189）
+委譲するときは、先に `docs/playbooks/subagent-delegation.md` を読む（計画と設計判断は親が持つ、worktree の照合、完了報告の突き合わせ）。
 
 ---
 
@@ -163,15 +145,11 @@ UI 変更時は **PC (1280x800)** と **スマホ (390x844)** の両方でスク
 
 ### 7.1 `@layer components` の手書き class は variant 非対応
 
-`src/styles/components/` と `src/styles/tools/` の `@layer components` 内で手書き定義した class に `hover:` / `focus:` / `aria-pressed:` 等を付けても CSS rule が生成されず、silent regression する（PR #277）。`@theme` 由来の utility は variant 対応する。
-
-hover 等が必要なら、専用 class を `:hover` 擬似クラスごと `@layer components` に定義する（`.btn-clear` / `.hover-bg-subtle` 等）。追加後は `npm run build` して `dist/_astro/BaseLayout.*.css` に rule が出ているか確認する。
+手書き class に `hover:` 等の variant を付けても CSS rule が生成されない。`:hover` 等の擬似クラスごと定義する（詳細 → `.agents/rules/ui-conventions.md` 2.8 章）。
 
 ### 7.2 Tailwind の scan 除外（`docs/` 等）を消さない
 
-`src/styles/global.css` の `@source not` 群（対象と理由は同ファイルのコメントが正本）は、実装コード以外に書かれた class 名が本番 CSS に混入するのを防いでいる。不要に見えても削除しない。実装コード以外のディレクトリを新設したら同じ箇所に足す。
-
-`@source not` は `global.css` にだけ置く（パスが `global.css` 基準で、`tests/meta/tailwind-source-exclusions.test.ts` もそこを検査する）。`src/styles/` は Tailwind の scan 対象なので、md（README 等）を置かない。CSS ファイルを足したら `global.css` に `@import` する（漏れは `tests/meta/styles-imports.test.ts` が検出する）。
+`src/styles/global.css` の `@source not` は、不要に見えても削除しない。実装コード以外のディレクトリを新設したら同じ箇所に足し、`src/styles/` には md を置かない（詳細 → `.agents/rules/ui-conventions.md` 2.9 章）。
 
 ---
 
@@ -226,13 +204,8 @@ AI レビューや CI の成功だけを、権限変更・本番公開の承認�
 
 ## 11. 教訓の運用 (`docs/agent-lessons.md`)
 
-`docs/agent-lessons.md` は教訓の一時バッファで、本ドキュメントが共通ルールの正本。
-
-- **記録**: 修正を受けた／気づきがあったときに日付付きで追記する。
-- **規約昇格候補の追跡**: 「（規約昇格候補）」の記載と同時に既存 Issue の重複を確認し、未追跡なら起票する。lesson の関連に Issue 番号を併記し、Issue に昇格 / 却下 / 削除の判断と根拠を残す。
-- **分類**: 追跡 Issue には既存の `documentation` 分類を使用できる。専用 `rule-promotion` label の作成・適用は運用要件にしない（#226）。
-- **昇格 → 削除**: 開発全体に適用される規約は本ドキュメントへ昇格させ、lessons から削除する。
-- **削除対象**: 共通ルール化済み／コード・Hook・設定で強制済み／一度限りの TIP。
-- **保持対象**: 特定ツール・コンポーネントに紐づく実装メモやリスク。
+- **記録**: 修正を受けた／気づきがあったときに、`docs/agent-lessons.md`（教訓の一時バッファ）へ日付付きで追記する。「（規約昇格候補）」と書くときは、同時に既存 Issue を確認し、未追跡なら起票する。
+- **整理**: 昇格・削除・保持の基準は `retro` skill（`.agents/skills/retro/SKILL.md`）に従う。
+- **本ドキュメントに足す前に**: テスト・hook・設定で強制できないか、特定の作業だけのルールなら playbook・skill・`ui-conventions.md` に置けないかを先に検討する。
 
 [DS-930]: https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/e2a06143-ed29-4f1d-9c31-0f06fca67afc/d6556305/20261217_resources_standard_guidelines_guideline_01.pdf

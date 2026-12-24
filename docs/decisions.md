@@ -6111,3 +6111,12 @@ JWT デコーダー（閲覧・検証側）の対として、テスト用トー�
 - `.agents/rules/ui-conventions.md` は常時読み込みの約 4 分の 1 を占めるが UI 以外の作業では使わない。frontmatter に `paths` を付け、`.claude/rules/` から symlink して、一致するファイルを扱うときだけ読み込む。正本は `.agents/rules/` のままで、Codex は従来どおり `AGENTS.md` の指示で読む。
 - `paths` の読み込みは一致するファイルに触れた後になるため、UI の新規設計では最初の編集前に自分で読むよう `CLAUDE.md` に書く。
 - `codex review` のモデル指定（[126] の `gpt-6-astra`）を外し、`~/.codex/config.toml` の設定に従う。ID を固定すると新しい世代が出ても旧モデルでレビューし続けるため。effort は `high` の指定を残し、非推奨になった `-c model_reasoning_effort` を `--effort` に替える。
+
+## [199] common.md の作業別の章を playbook・skill・UI 規約へ移す
+
+**2026-12-24 | ステータス: 採用**
+
+- [198] の後も `.agents/rules/common.md` が常時読み込みの約 7 割を占めていた。容量の圧迫より、ルールが多いと個々のルールが守られにくくなることを問題とし、特定の作業でしか使わない内容を移す（#1067）。
+- ツール追加の手順は `docs/playbooks/tool-addition.md`、委譲の手順は `docs/playbooks/subagent-delegation.md`、CSS の制約の詳細は `ui-conventions.md` 2.8 / 2.9 章、教訓の整理基準は `retro` skill に置く。いずれも Codex から読める場所にする。
+- `common.md` には章番号と、読む条件・結論だけを残す。CSS のコメント等にある `§7.1` の参照はそのまま有効。委譲するかどうかの判断と reviewer subagent の範囲は、委譲の前に必要なので `common.md` に残す。
+- 規約は事故のたびに増えるため、`common.md` に足す前にテスト・hook での強制や playbook 等への配置を検討する基準を 11 章に加える。

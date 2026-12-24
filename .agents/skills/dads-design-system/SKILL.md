@@ -99,14 +99,14 @@ DADS の象徴。全インタラクティブ要素で同じ見た目にし、消
 
 DADS の汎用仕様より優先する。詳細の正本は以下。
 
-| 制約                                                                                      | 正本                                   |
-| :---------------------------------------------------------------------------------------- | :------------------------------------- |
-| primitive scale のカラークラス禁止、semantic token / `@layer components` の意味クラス経由 | `.agents/rules/common.md` 7 章         |
-| `style={{}}` / `element.style` 禁止（CSP `style-src` strict）                             | `.agents/rules/common.md` 7 章         |
-| `@layer components` の手書き class は `hover:` 等の variant 非対応                        | `.agents/rules/common.md` 7.1          |
-| 共通 UI コンポーネントの一覧と使い分け                                                    | `.agents/rules/ui-conventions.md` 1 章 |
-| Google Fonts 等の外部 CDN を読み込まない（外部送信禁止・CSP `default-src 'self'`）        | `public/_headers`、common.md 冒頭      |
-| DADS 公式 npm パッケージ（`@digital-go-jp/*`）は導入しない。値をトークンへ転記して使う    | `docs/decisions.md [134]`              |
+| 制約                                                                                      | 正本                                     |
+| :---------------------------------------------------------------------------------------- | :--------------------------------------- |
+| primitive scale のカラークラス禁止、semantic token / `@layer components` の意味クラス経由 | `.agents/rules/common.md` 7 章           |
+| `style={{}}` / `element.style` 禁止（CSP `style-src` strict）                             | `.agents/rules/common.md` 7 章           |
+| `@layer components` の手書き class は `hover:` 等の variant 非対応                        | `.agents/rules/ui-conventions.md` 2.8 章 |
+| 共通 UI コンポーネントの一覧と使い分け                                                    | `.agents/rules/ui-conventions.md` 1 章   |
+| Google Fonts 等の外部 CDN を読み込まない（外部送信禁止・CSP `default-src 'self'`）        | `public/_headers`、common.md 冒頭        |
+| DADS 公式 npm パッケージ（`@digital-go-jp/*`）は導入しない。値をトークンへ転記して使う    | `docs/decisions.md [134]`                |
 
 ## 8. チェックリスト
 
