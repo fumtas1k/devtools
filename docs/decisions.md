@@ -6110,4 +6110,4 @@ JWT デコーダー（閲覧・検証側）の対として、テスト用トー�
 - `.claude/rules/` は `@import` なしで自動で読み込まれるため、`CLAUDE.md` の重複した `@import` を外す。
 - `.agents/rules/ui-conventions.md` は常時読み込みの約 4 分の 1 を占めるが UI 以外の作業では使わない。frontmatter に `paths` を付け、`.claude/rules/` から symlink して、一致するファイルを扱うときだけ読み込む。正本は `.agents/rules/` のままで、Codex は従来どおり `AGENTS.md` の指示で読む。
 - `paths` の読み込みは一致するファイルに触れた後になるため、UI の新規設計では最初の編集前に自分で読むよう `CLAUDE.md` に書く。
-- `codex review` のモデル指定（[126] の `gpt-6-astra`）を外し、`~/.codex/config.toml` の設定に従う。ID を固定すると新しい世代が出ても旧モデルでレビューし続けるため。effort は `high` の指定を残す。
+- `codex review` のモデル指定（[126] の `gpt-6-astra`）を外し、`~/.codex/config.toml` の設定に従う。ID を固定すると新しい世代が出ても旧モデルでレビューし続けるため。effort は `high` の指定を残し、非推奨になった `-c model_reasoning_effort` を `--effort` に替える。
