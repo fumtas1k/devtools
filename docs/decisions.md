@@ -6070,7 +6070,7 @@ JWT デコーダー（閲覧・検証側）の対として、テスト用トー�
 
 ## [195] 通常の npm パッチは少数の開発依存だけ develop へ自動マージする
 
-**2026-12-17 | ステータス: 採用**
+**2026-12-17 | ステータス: 変更（[204] で直接依存のパッチ・マイナーに拡大）**
 
 - npm の通常更新 PR は同時に 1 本、クールダウンは 7 日。アラート起点の PR は従来どおり別枠。対象外の通常 PR は自動でマージもクローズもせず、人の判断に残す。
 - 自動マージは Dependabot が同じリポジトリの develop に出した PR で、prettier・@types/jmespath のいずれかの安定版パッチに限定する。新規の lockfile の版はその 1 つだけ、公開から 7 日以上。通常更新に advisory の例外は付けない。
@@ -6101,3 +6101,96 @@ JWT デコーダー（閲覧・検証側）の対として、テスト用トー�
 - `overrides` で `svgo@4.1.0` 直下だけを `css-select@7.0.0`・`css-what@8.1.0` に固定し、domutils は css-select 7 の範囲（`^4.0.2`）で 4.1.2 に解決させる。範囲の下限 4.0.2 は対象版だが、lockfile が 4.1.2 を固定している（[175] と同じく親のバージョンを固定した限定 override）。いずれも公開から 7 日を経ており `min-release-age=7` を満たす。
 - このサイトは astro の SVG 最適化（`experimental.svgOptimizer`）を設定しておらず、svgo の最適化処理はビルドでも実行されない（ブラウザにも届かない）。ただしモジュールは `astro/config` の再エクスポート経由で build / dev のたびに読み込まれる。経路の非到達とは別に、lockfile 上の対象版を解消するために固定する。メジャー更新の互換性は、svgo の `preset-default`（`<style>` の擬似クラス・子結合子を含むセレクタのインライン化）が従来どおり動くことで確認した。
 - svgo が修正版の css-select / css-what を採用したリリースを出し、公開から 7 日を経たら、この override を削除する。親を `svgo@4.1.0` に固定しているので、svgo が上がると override は効かなくなる。
+
+## [198] エージェント規約から旧モデル前提の記述を外し、UI 規約は対象ファイルを扱うときだけ読み込む
+
+**2026-12-24 | ステータス: 採用**
+
+- 出力量と委譲の規約は Claude Opus 5 の既定挙動（出力が長い / 委譲に積極的）を前提にしていた。`opus[1m]` の解決先が Opus 5.6 に移り、公式ガイドでは 5.5 より簡潔に書くとされるため、モデルの癖の説明と一般的な心得を外す。PR 本文の構成、AI 利用の記録、事故から得た手順は Codex も読むので残す。
+- `.claude/rules/` は `@import` なしで自動で読み込まれるため、`CLAUDE.md` の重複した `@import` を外す。
+- `.agents/rules/ui-conventions.md` は常時読み込みの約 4 分の 1 を占めるが UI 以外の作業では使わない。frontmatter に `paths` を付け、`.claude/rules/` から symlink して、一致するファイルを扱うときだけ読み込む。正本は `.agents/rules/` のままで、Codex は従来どおり `AGENTS.md` の指示で読む。
+- `paths` の読み込みは一致するファイルに触れた後になるため、UI の新規設計では最初の編集前に自分で読むよう `CLAUDE.md` に書く。
+- `codex review` のモデル指定（[126] の `gpt-6-astra`）を外し、`~/.codex/config.toml` の設定に従う。ID を固定すると新しい世代が出ても旧モデルでレビューし続けるため。effort は `high` の指定を残し、非推奨になった `-c model_reasoning_effort` を `--effort` に替える。
+
+## [199] common.md の作業別の章を playbook・skill・UI 規約へ移す
+
+**2026-12-24 | ステータス: 採用**
+
+- [198] の後も `.agents/rules/common.md` が常時読み込みの約 7 割を占めていた。容量の圧迫より、ルールが多いと個々のルールが守られにくくなることを問題とし、特定の作業でしか使わない内容を移す（#1067）。
+- ツール追加の手順は `docs/playbooks/tool-addition.md`、委譲の手順は `docs/playbooks/subagent-delegation.md`、CSS の制約の詳細は `ui-conventions.md` 2.8 / 2.9 章、教訓の整理基準は `retro` skill に置く。いずれも Codex から読める場所にする。
+- `common.md` には章番号と、読む条件・結論だけを残す。CSS のコメント等にある `§7.1` の参照はそのまま有効。委譲するかどうかの判断と reviewer subagent の範囲は、委譲の前に必要なので `common.md` に残す。
+- 規約は事故のたびに増えるため、`common.md` に足す前にテスト・hook での強制や playbook 等への配置を検討する基準を 11 章に加える。
+
+## [200] superpowers 由来の skill を 14 件から 2 件に絞る
+
+**2026-12-24 | ステータス: 採用**
+
+- 背景: [108] で vendor した 14 件は、規約や標準機能との重複と食い違いがあった。`finishing-a-development-branch` の PR 作成手順は base 指定がなく本文を引数で渡し（common.md 6.1 / 6.3）、`subagent-driven-development` はタスクごとに reviewer を起動し（6.9）、計画・worktree・レビューは plan mode や Codex レビューと重なる。
+- 使用記録は 2026-11-09 以降に残る main checkout の 4 セッションで、14 件の呼び出しは 1 回（`receiving-code-review`）だけだった。Orca worktree のセッションは数えておらず、Codex 側は未調査。
+- 決断: 12 件を廃止し、`receiving-code-review` と `systematic-debugging` を残す。必要な要点だけを `docs/playbooks/subagent-delegation.md` と `retro` skill に移す。修正前のコードで fail することの確認は `test-gates` に既にある。
+- 更新ではなく廃止にした理由: 最新の v7.1.0 でもタスクごとのレビューなど規約との重複・食い違いが残り、追加された script のレビュー負担が増える。`brainstorming` の最新版は既定で外部画像を読み込む。
+- 残した理由: `receiving-code-review` は `CLAUDE.md` の Codex レビュー手順が参照する。`systematic-debugging` の原因調査の手順は規約にも標準機能にもない。後者は、診断例が秘密値を出力しないよう直した v7.1.0 に更新する。
+- [108] の「14 件を開発ワークフローの前提にする」判断を見直す（vendor 方式は続ける）。`brainstorming` の Visual Companion とその認証テストは削除する。
+- 残した本文には廃止した skill への参照があるが、upstream との一致を保つため編集しない（#1065）。
+
+## [201] Claude の hook をプロジェクトのルート起点で登録する
+
+**2026-12-24 | ステータス: 採用**
+
+- hook は現在の作業フォルダで動くため、相対パスで登録するとサブフォルダへの `cd` 後にスクリプトが見つからない。`gh-api-guard.mjs` は `onFailure: "block"`（[196]）なので、以後の Bash がすべて止まった（#1069）。
+- PreToolUse の 2 件は、公式が勧める `args` 形式と `${CLAUDE_PROJECT_DIR}` で登録する。引用符が要らず、空白を含むパスでも動く。`session-install.sh` は中でも相対パスを使うため、`cd "$CLAUDE_PROJECT_DIR"` してから起動する。
+- `onFailure: "block"` と判定の内容は変えない。変数が解決できない場合も Bash が止まり、判定なしでは通らない。
+- `tests/meta/gh-api-guard.test.ts` が、登録どおりの引数でサブフォルダから起動しても判定が効くことと、相対パスの登録が混ざらないことを検査する。
+- statusLine は変えない。表示だけの機能で、`CLAUDE_PROJECT_DIR` が使えるかを公式ドキュメントで確認できていない。
+
+## [202] 受け入れシナリオ（tests/e2e）を消す・skip する変更を CI で落とす
+
+**2026-12-25 | ステータス: 採用（トリガーは [203] で pull_request に変更）**
+
+- 背景: エージェントに実装を任せると、実装ではなくテストの側を直して CI を通す道が残る。合否の基準である E2E を、エージェントが黙って弱められないようにする。
+- 置き場所: 新しいフォルダ（`tests/acceptance/`）には分けず、今の `tests/e2e` をそのまま守る。spec は 600 件超の test を持ち、移すと大きな差分とレビュー負担になる。分けても「どのフォルダを守るか」は同じ仕組みで決まるため、まず今の場所で始める。
+- 検知する変更（`scripts/check-acceptance-guard.mjs`）:
+  - spec の削除、`tests/e2e` の spec 以外への移動（拡張子の変更を含む）
+  - `tests/e2e/**/*.ts` で `.skip` / `.fixme` / `.only` / `.fail` や test の別名定義（`test as` / `const test =`）が増える。受け手の名前は問わない（`info.skip()` 等）
+  - spec 内の test 宣言の減少（削除、`//` や `/* */` でのコメントアウト）
+  - `playwright.config.ts` の変更・移動・削除（すべて）
+  - E2E を走らせる workflow（`test.yml` / `visual-regression.yml`）の移動・削除と、`if:` / `continue-on-error:` の行の変更。Dependabot が action の版を上げるため、ファイル全体ではなく行で見る
+  - `package.json` と workflow の `test:e2e` を含む行の削除・書き換え
+  - ガード自身（workflow / スクリプト / meta テスト）の変更
+- 数え方: skip と test 宣言は、差分の行ではなく base（merge-base）と head のファイル全体から、コメントと `'…'` / `"…"` の文字列を除いて数えて比べる。変更行だけで数えると、`/* */` で囲む変更や行頭のコメントの後ろに書いた `test.skip` を見逃した（レビューで実測）。
+- 対象はブランチ名で絞らず、develop 向けのすべての PR にする。規約のブランチ名は `<type>/<slug>` で、`claude/*` 以外のエージェント作業も多い。人の PR でテストを減らすときも承認ラベルで通す。
+- 逃げ道: 人が PR に `acceptance-change-approved` ラベルを付けると、検知内容を warning で出して通す。エージェントはこのラベルを付けない（common.md 3 章）。Claude Code の CLI 経由（`gh api` / `gh pr edit`）ではラベル付与が確認になる（[196]）が、GitHub MCP など他の経路は対象外。GitHub 上ではエージェントの操作もオーナーの操作として記録され、誰が付けたかでは区別できない。
+- `pull_request_target` を使う理由: `pull_request` は PR 側の workflow とスクリプトが動くため、同じ PR でガードを書き換えれば通ってしまう。`pull_request_target` は既定ブランチ（develop、2026-12-25 に API で確認）の版で動く。
+- 安全性: PR のコードは実行しない。checkout は `ref` を指定せず既定ブランチだけを取り出し、`fetch-depth: 0` で取得した PR の head を `git diff` / `git show`（外部 diff ドライバ・textconv なし）で読むだけ。権限は `contents: read` のみで secret を参照せず、`npm ci` もキャッシュも使わない。sha は環境変数で渡して 40 桁を検証し、`run:` に `${{ }}` を埋め込まない。注釈に入れるパスと行は workflow command の仕様どおりエスケープする。これらは `tests/meta/acceptance-guard.test.ts` が陽性対照つきで固定する。
+- 検知しないもの（レビューで見る）: `expect` の期待値を緩める変更、データ駆動の test（`for (const c of cases) test(...)`）の配列から要素を消す変更、`if (false)` や早期 `return` で中身を通らなくする変更、spec 間の test の移動（移動元で誤検知する）。fork からの PR は head を取得できず exit 2 で落ちる（安全側）。
+- 導入時の確認: develop の直近 80 コミットに 1 コミットずつ当てると 2 件を検知した。どちらも人の判断が要る変更だった（#1070 の spec 削除、#979 の E2E 1 件の削除）。action の版上げ（#1039 / #1040）は検知しなかった。
+- 限界（[203] で `pull_request` に変えたため解消）: `pull_request_target` は既定ブランチの workflow を使うため、このガードを足した PR 自身では動かない。マージ後の PR から動く。PR の Checks への表示、ruleset の required status checks での選択、ラベル付与後の再判定は、マージ後にダミー PR で確認して追記する。必須チェックにするには、develop の ruleset に `acceptance-guard` を足す（リポジトリ設定はオーナーが行う）。
+
+## [203] Acceptance Guard のトリガーを pull_request に変え、develop の版のスクリプトで判定する
+
+**2026-12-25 | ステータス: 採用**
+
+- 背景: GitHub は 2026-12-02 から、公開リポジトリの `pull_request_target` を既定でブロックしている（GitHub Changelog「pull_request_target enforcement begins December 2」）。[202] の workflow は #1075 で 2 回とも startup_failure になり、ジョブが始まらず check run も作られなかった。`acceptance-guard` は develop の ruleset の必須チェックに入っていたため、PR がマージできなくなった。
+- 決断: トリガーを `pull_request` に変える。checkout は `ref: develop` で実行時点の develop を取り出し、そのスクリプトで判定する。base は checkout した develop の先頭（`git rev-parse HEAD`）で、差分は merge-base からの three-dot で取る。`fetch-depth: 0` で PR の head もオブジェクトとして手元に置く（作業ツリーには展開しない）。
+- `pull_request.base.sha` を使わない理由: PR の base.sha は develop が進んでも追従しない。#1072・#1073 は base.sha がガード導入前（21c0957）のままで、その版にはスクリプトが無く exit 1 になる。base を古いまま head だけ rebase した PR では、差分に develop 側のコミットが混ざって誤検知もする。
+- 失うもの: workflow ファイル自体は PR 側の版が動くため、同じ PR で workflow からスクリプトの呼び出しを外せば判定を外せる。スクリプトの書き換えは develop の版で判定するので効かない。呼び出しを残した workflow の書き換えはガード自身の変更として検知される。呼び出しを外す差分は小さく目立つため、レビューで見る。
+- 採らなかった案: Settings → Actions → Policies のイベントポリシーで、この workflow のパスに限って `pull_request_target` を許可する。workflow 自体の書き換えにも強いままだが、オーナーがセキュリティ設定を緩める必要がある。主な脅威は「エージェントが手軽にテストを弱める」ことで、`test.skip` の追加や spec の削除は `pull_request` でも検知できるため、設定変更なしで動く案を採った。将来ポリシーで許可するなら、[202] の形に戻せる。
+- この変更自体がガード自身の変更なので、この PR はガードに落とされる（develop の版のスクリプトが判定する）。マージにはオーナーの承認ラベルが要る。マージ前の develop の版の workflow（pull_request_target）は引き続き startup_failure になるが、check run を作らないため、この PR の `pull_request` 版の結果が必須チェックに使われる。
+- 安全性は [202] と同じ: PR のコードは実行せず、`contents: read` のみ、secret・`npm ci`・キャッシュなし。`tests/meta/acceptance-guard.test.ts` がトリガー・checkout の ref と fetch-depth を陽性対照つきで固定する。
+
+## [204] Dependabot の通常更新は直接依存のパッチ・マイナーを CI 通過後に自動マージする
+
+**2026-12-25 | ステータス: 採用**
+
+- 背景: [195] の許可リスト（prettier・@types/jmespath のパッチ）では、ほとんどの通常更新 PR が手作業か Claude のルーティン（1 日 1 回）待ちになっていた。オーナーから Dependabot PR を自動で処理したいと依頼があった。
+- 決断: `dependabot-auto-merge.yml` の通常更新の経路を、alert のない npm 更新のうち、すべての依存が次を満たす PR に広げる。判定は `updated-dependencies-json` の依存ごとに行い、Dependabot が型定義と一緒に上げる複数パッケージの PR（例: papaparse と @types/papaparse）も対象にする。
+  - develop 向け・同じリポジトリの PR、直接依存（本番・開発とも）、update-type がパッチかマイナー
+  - 前後の版が安定版の x.y.z で、メジャーが同じで新しい版のほうが大きい。update-type の申告だけに頼らず版の数字でも確かめる
+  - 0.x のマイナーと 0.0.x の更新は除く（semver では破壊的変更を含みうる）
+  - Playwright 系は除く（CI の container image と連動する。[131]）。Vite も [195] から引き続き除く
+- マージの条件は [195] と同じ: 新しく入る版はすべて公開から 7 日以上（advisory の例外なし）、同じ head で Test（E2E 含む）・VRT・CodeQL・Security Audit・Codex rules smoke と、[203] の Acceptance Guard が成功、PR の base/head が評価時のままなら squash する（`--auto` は使わない）。件名は `build(deps|deps-dev): <名前> を <版> に更新する (#N)`、複数なら `<先頭の名前> ほか N 件を更新する`。
+- [195] から緩めた点: lockfile で新しく入る版を対象の 1 つだけに限っていたのをやめ、推移的依存の版の入れ替えと、新しい名前のパッケージの追加を許す。マイナー更新では推移的依存も変わるのが普通で、限ると対象がほぼ残らないため。package.json と lockfile のルートは、対象の版指定以外の差分があれば止める。
+- 残るリスク: 悪意ある版（直接依存そのものを含む）に対する実質の歯止めは「公開から 7 日以上」で、その間に見つかって取り下げられることに頼る。registry 外の `resolved` の拒否と `.npmrc` の `ignore-scripts=true` は install 時の実行を防ぐだけで、依存のコードはマージ前の CI と、マージ後の develop への push で起動する `Test` 等で人が見る前に実行される。`Test` は同じ job の後半で `GIST_TOKEN`（gist の権限だけ）を参照する。[132] と同じく、人が Dependabot PR をマージした場合と同じ状況として許容し、main へのマージは人が判断する。
+- 対象外の PR には、どの条件で外れたかをコメントする。github-actions の更新は対象外のまま（`pull_request` 起動では workflow 定義が PR 側から読まれ、action の版上げを含む PR に App の秘密鍵を渡すことになるため）。
+- [132] のセキュリティ更新の経路と main 向けリリース PR は変えない。通常更新のマージではリリース PR は作られないので、本番に届く更新の main への反映は人かルーティンが行う。
+- 必要なリポジトリ設定は [132] から増えない（App のトークンで直接 squash するため「Allow auto-merge」も使わない）。

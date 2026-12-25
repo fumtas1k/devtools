@@ -1,6 +1,6 @@
 # AGENTS.md
 
-**作業を始める前に `.agents/rules/common.md`（全エージェント共通規約の正本）を読み、UI を変更する場合は `.agents/rules/ui-conventions.md` と `.agents/skills/dads-design-system` も読むこと。** コマンド・検証義務・コミット / PR 規約・ツール追加手順はそちらに集約しており、本ファイルには重複して書かない。
+**作業を始める前に `.agents/rules/common.md`（全エージェント共通規約の正本）を読み、UI を変更する場合は `.agents/rules/ui-conventions.md` と `.agents/skills/dads-design-system` も読むこと。** コマンド・検証義務・コミット / PR 規約はそちらに集約し、作業別の手順（ツール追加・サブエージェントへの委譲等）はそこから案内する playbook にある。本ファイルには重複して書かない。
 
 ## プロジェクトの前提
 

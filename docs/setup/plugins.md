@@ -9,7 +9,7 @@
 | `context7@claude-plugins-official`             | 公式ドキュメント参照（Context7 MCP 同梱） |
 | `claude-md-management@claude-plugins-official` | Claude のプロジェクト指示の管理           |
 
-superpowers は `.agents/skills/` に vendor している（出典・ライセンスは `.agents/skills/README.md`）。frontend-design は DADS 準拠の方針と衝突するため外した（decisions [134]）。
+superpowers 由来の skill は `receiving-code-review` と `systematic-debugging` の 2 件だけを `.agents/skills/` に vendor している（出典・ライセンスは `.agents/skills/README.md`）。frontend-design は DADS 準拠の方針と衝突するため外した（decisions [134]）。
 
 ## 環境ごとの扱い
 
