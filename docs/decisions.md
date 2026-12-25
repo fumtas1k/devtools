@@ -6070,7 +6070,7 @@ JWT デコーダー（閲覧・検証側）の対として、テスト用トー�
 
 ## [195] 通常の npm パッチは少数の開発依存だけ develop へ自動マージする
 
-**2026-12-17 | ステータス: 採用**
+**2026-12-17 | ステータス: 変更（[204] で直接依存のパッチ・マイナーに拡大）**
 
 - npm の通常更新 PR は同時に 1 本、クールダウンは 7 日。アラート起点の PR は従来どおり別枠。対象外の通常 PR は自動でマージもクローズもせず、人の判断に残す。
 - 自動マージは Dependabot が同じリポジトリの develop に出した PR で、prettier・@types/jmespath のいずれかの安定版パッチに限定する。新規の lockfile の版はその 1 つだけ、公開から 7 日以上。通常更新に advisory の例外は付けない。
@@ -6177,3 +6177,20 @@ JWT デコーダー（閲覧・検証側）の対として、テスト用トー�
 - 採らなかった案: Settings → Actions → Policies のイベントポリシーで、この workflow のパスに限って `pull_request_target` を許可する。workflow 自体の書き換えにも強いままだが、オーナーがセキュリティ設定を緩める必要がある。主な脅威は「エージェントが手軽にテストを弱める」ことで、`test.skip` の追加や spec の削除は `pull_request` でも検知できるため、設定変更なしで動く案を採った。将来ポリシーで許可するなら、[202] の形に戻せる。
 - この変更自体がガード自身の変更なので、この PR はガードに落とされる（develop の版のスクリプトが判定する）。マージにはオーナーの承認ラベルが要る。マージ前の develop の版の workflow（pull_request_target）は引き続き startup_failure になるが、check run を作らないため、この PR の `pull_request` 版の結果が必須チェックに使われる。
 - 安全性は [202] と同じ: PR のコードは実行せず、`contents: read` のみ、secret・`npm ci`・キャッシュなし。`tests/meta/acceptance-guard.test.ts` がトリガー・checkout の ref と fetch-depth を陽性対照つきで固定する。
+
+## [204] Dependabot の通常更新は直接依存のパッチ・マイナーを CI 通過後に自動マージする
+
+**2026-12-25 | ステータス: 採用**
+
+- 背景: [195] の許可リスト（prettier・@types/jmespath のパッチ）では、ほとんどの通常更新 PR が手作業か Claude のルーティン（1 日 1 回）待ちになっていた。オーナーから Dependabot PR を自動で処理したいと依頼があった。
+- 決断: `dependabot-auto-merge.yml` の通常更新の経路を、alert のない npm 更新のうち、すべての依存が次を満たす PR に広げる。判定は `updated-dependencies-json` の依存ごとに行い、Dependabot が型定義と一緒に上げる複数パッケージの PR（例: papaparse と @types/papaparse）も対象にする。
+  - develop 向け・同じリポジトリの PR、直接依存（本番・開発とも）、update-type がパッチかマイナー
+  - 前後の版が安定版の x.y.z で、メジャーが同じで新しい版のほうが大きい。update-type の申告だけに頼らず版の数字でも確かめる
+  - 0.x のマイナーと 0.0.x の更新は除く（semver では破壊的変更を含みうる）
+  - Playwright 系は除く（CI の container image と連動する。[131]）。Vite も [195] から引き続き除く
+- マージの条件は [195] と同じ: 新しく入る版はすべて公開から 7 日以上（advisory の例外なし）、同じ head で Test（E2E 含む）・VRT・CodeQL・Security Audit・Codex rules smoke と、[203] の Acceptance Guard が成功、PR の base/head が評価時のままなら squash する（`--auto` は使わない）。件名は `build(deps|deps-dev): <名前> を <版> に更新する (#N)`、複数なら `<先頭の名前> ほか N 件を更新する`。
+- [195] から緩めた点: lockfile で新しく入る版を対象の 1 つだけに限っていたのをやめ、推移的依存の版の入れ替えと、新しい名前のパッケージの追加を許す。マイナー更新では推移的依存も変わるのが普通で、限ると対象がほぼ残らないため。package.json と lockfile のルートは、対象の版指定以外の差分があれば止める。
+- 残るリスク: 悪意ある版（直接依存そのものを含む）に対する実質の歯止めは「公開から 7 日以上」で、その間に見つかって取り下げられることに頼る。registry 外の `resolved` の拒否と `.npmrc` の `ignore-scripts=true` は install 時の実行を防ぐだけで、依存のコードはマージ前の CI と、マージ後の develop への push で起動する `Test` 等で人が見る前に実行される。`Test` は同じ job の後半で `GIST_TOKEN`（gist の権限だけ）を参照する。[132] と同じく、人が Dependabot PR をマージした場合と同じ状況として許容し、main へのマージは人が判断する。
+- 対象外の PR には、どの条件で外れたかをコメントする。github-actions の更新は対象外のまま（`pull_request` 起動では workflow 定義が PR 側から読まれ、action の版上げを含む PR に App の秘密鍵を渡すことになるため）。
+- [132] のセキュリティ更新の経路と main 向けリリース PR は変えない。通常更新のマージではリリース PR は作られないので、本番に届く更新の main への反映は人かルーティンが行う。
+- 必要なリポジトリ設定は [132] から増えない（App のトークンで直接 squash するため「Allow auto-merge」も使わない）。
