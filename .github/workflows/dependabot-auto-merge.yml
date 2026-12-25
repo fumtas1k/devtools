@@ -1,7 +1,7 @@
 name: Dependabot security auto-merge
 
 # alert のない npm の通常更新は、直接依存のパッチ・マイナーだけを、同じ head の CI が
-# すべて成功してから develop に squash する（docs/decisions.md [203]）。メジャー・0.x のマイナー・
+# すべて成功してから develop に squash する（docs/decisions.md [204]）。メジャー・0.x のマイナー・
 # プレリリース・Playwright / Vite・github-actions の更新は対象外で、人（またはルーティン）が判断する。
 
 # Dependabot の npm security update PR を、条件を満たすときだけ develop へ即時 auto-merge する
@@ -146,7 +146,7 @@ jobs:
             echo "自動マージしない: $reason"
           fi
 
-      # 通常更新（alert なし）はパッチ・マイナーだけを対象にする（docs/decisions.md [195] / [203]）。
+      # 通常更新（alert なし）はパッチ・マイナーだけを対象にする（docs/decisions.md [195] / [204]）。
       # 対象外なら reason を残して終える。security update の PR は decide の理由をそのまま使う
       - name: 通常更新の対象を判定
         id: update-policy
@@ -328,7 +328,7 @@ jobs:
             }
             if (!isDeepStrictEqual(strip(basePackage), strip(headPackage))) fail("package.json に対象外の差分がある");
             if (!isDeepStrictEqual(strip(base.packages[""]), strip(head.packages[""]))) fail("lockfile のルートに対象外の差分がある");'
-          required='[".github/workflows/test.yml",".github/workflows/visual-regression.yml",".github/workflows/codeql.yml",".github/workflows/security-audit.yml",".github/workflows/codex-rules-smoke.yml"]'
+          required='[".github/workflows/test.yml",".github/workflows/visual-regression.yml",".github/workflows/codeql.yml",".github/workflows/security-audit.yml",".github/workflows/codex-rules-smoke.yml",".github/workflows/acceptance-guard.yml"]'
           for ((attempt=1; attempt<=32; attempt++)); do
             runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$HEAD_SHA&event=pull_request&per_page=100")
             result=$(jq -r --arg head "$HEAD_SHA" --argjson required "$required" '
@@ -376,7 +376,7 @@ jobs:
           fi
           body_file="$RUNNER_TEMP/update-squash-body.md"
           {
-            echo "Dependabot の通常更新（パッチ・マイナー）。公開日と同じ head の CI を確認済み（docs/decisions.md [203]）。"
+            echo "Dependabot の通常更新（パッチ・マイナー）。公開日と同じ head の CI を確認済み（docs/decisions.md [204]）。"
             echo ""
             jq -r '.[] | "- \(.dependencyName): \(.prevVersion) → \(.newVersion)"' <<<"$UPDATED_DEPENDENCIES_JSON"
           } > "$body_file"
@@ -410,5 +410,5 @@ jobs:
             "この PR は develop へ自動マージしません（\`$HEAD_SHA\`）。" \
             "" \
             "- 理由: $REASON" \
-            "- 判断して手動でマージしてください（docs/decisions.md [132] / [203]）" > "$body_file"
+            "- 判断して手動でマージしてください（docs/decisions.md [132] / [204]）" > "$body_file"
           gh pr comment "$PR_URL" --body-file "$body_file"

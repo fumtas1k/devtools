@@ -589,7 +589,7 @@ describe('Dependabot の通常更新（パッチ・マイナー）', () => {
     }
   });
 
-  it('通常更新のマージは公開日ガードと同じ head の5種CIを通す', () => {
+  it('通常更新のマージは公開日ガードと同じ head の6種CIを通す', () => {
     const checks = steps.find((step) => step.id === 'update-checks');
     expect(checks?.if).toBe(
       "steps.update-policy.outputs.eligible == 'true' && steps.release-age.outcome == 'success'"
@@ -600,6 +600,7 @@ describe('Dependabot の通常更新（パッチ・マイナー）', () => {
       'codeql',
       'security-audit',
       'codex-rules-smoke',
+      'acceptance-guard',
     ]) {
       expect(str(checks?.run)).toContain(`".github/workflows/${file}.yml"`);
     }
