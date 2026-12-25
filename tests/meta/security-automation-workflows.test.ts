@@ -355,10 +355,25 @@ describe('[陽性対照] security automation workflows', () => {
   });
 });
 
-describe('Dependabot の通常パッチ', () => {
+describe('Dependabot の通常更新（パッチ・マイナー）', () => {
   const jobs = asRecord(asRecord(parse(autoMerge))?.jobs);
   const steps = getSteps(asRecord(jobs?.['auto-merge']));
-  const policy = str(steps.find((s) => s.id === 'patch-policy')?.run);
+  const policy = str(steps.find((s) => s.id === 'update-policy')?.run);
+  type Dep = {
+    dependencyName: unknown;
+    dependencyType: string;
+    updateType: string;
+    prevVersion: unknown;
+    newVersion: unknown;
+  };
+  const dep = (overrides: Partial<Dep> = {}): Dep => ({
+    dependencyName: 'papaparse',
+    dependencyType: 'direct:production',
+    updateType: 'version-update:semver-patch',
+    prevVersion: '5.7.1',
+    newVersion: '5.7.2',
+    ...overrides,
+  });
   const defaults = {
     GITHUB_REPOSITORY: 'owner/repo',
     HEAD_REPO: 'owner/repo',
@@ -366,15 +381,11 @@ describe('Dependabot の通常パッチ', () => {
     PACKAGE_ECOSYSTEM: 'npm_and_yarn',
     ALERT_STATE: '',
     GHSA_ID: '',
-    UPDATE_TYPE: 'version-update:semver-patch',
-    DEPENDENCY_NAME: 'prettier',
-    DEPENDENCY_TYPE: 'direct:development',
-    PREVIOUS_VERSION: '3.9.8',
-    NEW_VERSION: '3.9.9',
+    UPDATED_DEPENDENCIES_JSON: JSON.stringify([dep()]),
   };
   function check(patch: Partial<Record<keyof typeof defaults, string>> = {}) {
     expect(policy).not.toBe('');
-    const temp = mkdtempSync(join(tmpdir(), 'devtools-patch-policy-'));
+    const temp = mkdtempSync(join(tmpdir(), 'devtools-update-policy-'));
     const output = join(temp, 'output');
     try {
       writeFileSync(output, '');
@@ -388,91 +399,200 @@ describe('Dependabot の通常パッチ', () => {
       rmSync(temp, { recursive: true, force: true });
     }
   }
+  const deps = (...list: Dep[]) => ({ UPDATED_DEPENDENCIES_JSON: JSON.stringify(list) });
 
-  it('許可リストの安定版 devDependency パッチを許可する', () => {
-    expect(check()).toBe('eligible=true\n');
+  it.each([
+    ['本番依存のパッチ', deps(dep())],
+    [
+      '開発依存のマイナー',
+      deps(
+        dep({
+          dependencyName: 'vitest',
+          dependencyType: 'direct:development',
+          updateType: 'version-update:semver-minor',
+          prevVersion: '5.0.5',
+          newVersion: '5.1.0',
+        })
+      ),
+    ],
+    [
+      '型定義と一緒に上がる 2 パッケージ',
+      deps(
+        dep(),
+        dep({ dependencyName: '@types/papaparse', prevVersion: '5.5.2', newVersion: '5.5.3' })
+      ),
+    ],
+    ['0.x のパッチ', deps(dep({ prevVersion: '0.16.0', newVersion: '0.16.1' }))],
+    ['桁が増えるマイナー', deps(dep({ prevVersion: '1.9.0', newVersion: '1.10.0' }))],
+  ])('%s を許可する', (_label, patch) => {
+    expect(check(patch)).toBe('eligible=true\n');
   });
 
   it.each([
-    { BASE_REF: 'main' },
-    { HEAD_REPO: 'outside/repo' },
-    { PACKAGE_ECOSYSTEM: 'github_actions' },
-    { ALERT_STATE: 'OPEN' },
-    { GHSA_ID: 'GHSA-2345-6789-cfgh' },
-    { UPDATE_TYPE: 'version-update:semver-minor' },
-    { UPDATE_TYPE: '' },
-    { DEPENDENCY_NAME: 'vite' },
-    { DEPENDENCY_NAME: '@playwright/test' },
-    { DEPENDENCY_NAME: 'prettier,yaml' },
-    { DEPENDENCY_TYPE: 'direct:production' },
-    { NEW_VERSION: '3.10.0' },
-    { NEW_VERSION: '3.9.9-rc.1' },
-    { NEW_VERSION: '3.9.8' },
-    { NEW_VERSION: '3.9.7' },
-  ])('対象外 %j は CI やマージに進めない', (patch) => {
-    expect(check(patch)).toBe('');
+    ['main 向け', { BASE_REF: 'main' }, 'develop 以外'],
+    ['fork', { HEAD_REPO: 'outside/repo' }, 'fork'],
+    ['github-actions', { PACKAGE_ECOSYSTEM: 'github_actions' }, 'npm 以外'],
+    ['メジャー', deps(dep({ updateType: 'version-update:semver-major' })), 'パッチ・マイナー以外'],
+    [
+      'update-type を偽ったメジャー',
+      deps(dep({ updateType: 'version-update:semver-minor', newVersion: '6.0.0' })),
+      'メジャー更新',
+    ],
+    ['update-type なし', deps(dep({ updateType: '' })), 'パッチ・マイナー以外'],
+    [
+      '0.x のマイナー',
+      deps(
+        dep({
+          updateType: 'version-update:semver-minor',
+          prevVersion: '0.16.0',
+          newVersion: '0.17.0',
+        })
+      ),
+      '0.x のマイナー',
+    ],
+    ['0.0.x', deps(dep({ prevVersion: '0.0.1', newVersion: '0.0.2' })), '0.0.x'],
+    ['プレリリース', deps(dep({ newVersion: '5.7.2-rc.1' })), '安定版'],
+    ['版が null', deps(dep({ prevVersion: null })), '安定版'],
+    ['同じ版', deps(dep({ newVersion: '5.7.1' })), '新しくない'],
+    ['ダウングレード', deps(dep({ newVersion: '5.7.0' })), '新しくない'],
+    ['Playwright', deps(dep({ dependencyName: '@playwright/test' })), '対象外'],
+    ['Vite', deps(dep({ dependencyName: 'vite' })), '対象外'],
+    ['推移的依存', deps(dep({ dependencyType: 'indirect' })), '直接依存ではない'],
+    ['想定外の名前', deps(dep({ dependencyName: 'x\nreason=ok' })), 'パッケージ名が想定外'],
+    ['名前が文字列でない', deps(dep({ dependencyName: 1 })), 'パッケージ名が想定外'],
+    [
+      '2 つ目だけ対象外',
+      deps(dep(), dep({ dependencyName: '@types/papaparse', newVersion: '6.0.0' })),
+      '@types/papaparse',
+    ],
+    ['重複', deps(dep(), dep()), '重複'],
+    ['空', { UPDATED_DEPENDENCIES_JSON: '[]' }, '取得できない'],
+    ['JSON でない', { UPDATED_DEPENDENCIES_JSON: 'not json' }, '解析できない'],
+  ])('対象外（%s）は理由を残して CI やマージに進めない', (_label, patch, reason) => {
+    const output = check(patch as Partial<Record<keyof typeof defaults, string>>);
+    expect(output).not.toContain('eligible=true');
+    expect(output.startsWith('reason=')).toBe(true);
+    expect(output).toContain(reason);
+    expect(output.trim().split('\n')).toHaveLength(1);
   });
 
-  it('許可リストは実際の開発依存だけ', () => {
-    const allowedLine = policy.split('\n').find((line) => line.trim().endsWith(') ;;'));
-    const allowed = allowedLine?.trim().replace(') ;;', '').split('|');
-    const manifest = JSON.parse(readFileSync('package.json', 'utf8'));
-    expect(allowed).toEqual(['prettier', '@types/jmespath']);
-    for (const name of allowed ?? []) {
-      expect(manifest.devDependencies[name]).toBeDefined();
-      expect(manifest.dependencies[name]).toBeUndefined();
-    }
-  });
-
-  it.each(['matching', 'wrong-old-version', 'transitive-change', 'unrelated-script'])(
-    '通常パッチの lockfile / manifest 検証 (%s)',
-    (fixture) => {
-      const step = steps.find((candidate) => candidate.id === 'patch-checks');
-      const script = str(step?.run).split("node --input-type=module -e '")[1]?.split("'\n")[0];
-      expect(script).toBeTruthy();
-      const temp = mkdtempSync(join(tmpdir(), 'devtools-patch-lock-'));
-      const base = { devDependencies: { prettier: '3.9.8' } };
-      const head = { devDependencies: { prettier: '3.9.9' } };
-      const lock = (pkg: typeof base, version: string, extra = {}) => ({
-        lockfileVersion: 3,
-        packages: { '': pkg, 'node_modules/prettier': { version }, ...extra },
-      });
-      try {
-        const files = {
-          'base-package.json': base,
-          'head-package.json':
-            fixture === 'unrelated-script' ? { ...head, scripts: { test: 'other-command' } } : head,
-          'base-lock.json': lock(base, fixture === 'wrong-old-version' ? '3.8.8' : '3.9.8'),
-          'head-lock.json': lock(
-            head,
-            '3.9.9',
-            fixture === 'transitive-change' ? { 'node_modules/other': { version: '1.0.1' } } : {}
-          ),
-        };
-        for (const [path, data] of Object.entries(files)) {
-          writeFileSync(join(temp, path), JSON.stringify(data));
-        }
-        const result = spawnSync(process.execPath, ['--input-type=module', '-e', script ?? ''], {
-          encoding: 'utf8',
-          env: {
-            ...process.env,
-            RUNNER_TEMP: temp,
-            NAME: 'prettier',
-            PREVIOUS_VERSION: '3.9.8',
-            VERSION: '3.9.9',
-          },
-        });
-        expect(result.status, result.stderr).toBe(fixture === 'matching' ? 0 : 1);
-      } finally {
-        rmSync(temp, { recursive: true, force: true });
-      }
+  it.each([{ ALERT_STATE: 'OPEN' }, { GHSA_ID: 'GHSA-2345-6789-cfgh' }])(
+    'security update（%j）はこの経路に入らず、decide の理由を使う',
+    (patch) => {
+      expect(check(patch)).toBe('');
     }
   );
 
-  it('通常パッチのマージは公開日ガードと同じ head の5種CIを通す', () => {
-    const checks = steps.find((step) => step.id === 'patch-checks');
+  it('対象外の名前は Playwright 系と Vite だけ', () => {
+    const line = policy.split('\n').find((l) => l.includes('dependencyName | IN('));
+    const names = [
+      ...(line
+        ?.split('IN(')[1]
+        ?.split(')')[0]
+        ?.matchAll(/"([^"]+)"/g) ?? []),
+    ].map((m) => m[1]);
+    expect(names).toEqual(['@playwright/test', 'playwright', 'playwright-core', 'vite']);
+  });
+
+  type Fixture =
+    | 'matching'
+    | 'production-multi'
+    | 'multi-second-mismatch'
+    | 'transitive-change'
+    | 'wrong-old-version'
+    | 'target-not-changed'
+    | 'unrelated-script'
+    | 'new-root-dependency'
+    | 'wrong-section';
+  it.each<[Fixture, number]>([
+    ['matching', 0],
+    ['production-multi', 0],
+    ['multi-second-mismatch', 1],
+    ['transitive-change', 0],
+    ['wrong-old-version', 1],
+    ['target-not-changed', 1],
+    ['unrelated-script', 1],
+    ['new-root-dependency', 1],
+    ['wrong-section', 1],
+  ])('通常更新の lockfile / manifest 検証 (%s) は exit %i', (fixture, expected) => {
+    const step = steps.find((candidate) => candidate.id === 'update-checks');
+    const script = str(step?.run).split("node --input-type=module -e '")[1]?.split("'\n")[0];
+    expect(script).toBeTruthy();
+    const temp = mkdtempSync(join(tmpdir(), 'devtools-update-lock-'));
+    const multi = fixture === 'production-multi' || fixture === 'multi-second-mismatch';
+    const updated = multi
+      ? [
+          dep(),
+          dep({ dependencyName: '@types/papaparse', prevVersion: '5.5.2', newVersion: '5.5.3' }),
+        ]
+      : [
+          dep({
+            dependencyName: 'prettier',
+            dependencyType:
+              fixture === 'wrong-section' ? 'direct:production' : 'direct:development',
+            prevVersion: '3.9.8',
+            newVersion: '3.9.9',
+          }),
+        ];
+    const base: Record<string, Record<string, string>> = multi
+      ? { dependencies: { papaparse: '5.7.1', '@types/papaparse': '5.5.2' } }
+      : { devDependencies: { prettier: '3.9.8' } };
+    const head: Record<string, Record<string, string>> = multi
+      ? { dependencies: { papaparse: '5.7.2', '@types/papaparse': '5.5.3' } }
+      : { devDependencies: { prettier: '3.9.9' } };
+    const entries = (pkg: typeof base) =>
+      Object.fromEntries(
+        Object.values(pkg)
+          .flatMap((section) => Object.entries(section))
+          .map(([name, version]) => [`node_modules/${name}`, { version }])
+      );
+    const lock = (pkg: typeof base, extra = {}) => ({
+      lockfileVersion: 3,
+      packages: { '': pkg, ...entries(pkg), ...extra },
+    });
+    const headManifest =
+      fixture === 'unrelated-script' ? { ...head, scripts: { test: 'other-command' } } : head;
+    const headRoot =
+      fixture === 'new-root-dependency'
+        ? { devDependencies: { ...head.devDependencies, other: '1.0.0' } }
+        : head;
+    const headExtra: Partial<Record<Fixture, Record<string, { version: string }>>> = {
+      'transitive-change': { 'node_modules/other': { version: '1.0.1' } },
+      'target-not-changed': { 'node_modules/prettier': { version: '3.9.8' } },
+      // 2 つ目の依存だけ lockfile が更新されていない
+      'multi-second-mismatch': { 'node_modules/@types/papaparse': { version: '5.5.2' } },
+    };
+    try {
+      const files = {
+        'base-package.json': base,
+        'head-package.json': headManifest,
+        'base-lock.json':
+          fixture === 'wrong-old-version'
+            ? lock(base, { 'node_modules/prettier': { version: '3.8.8' } })
+            : lock(base),
+        'head-lock.json': lock(headRoot, headExtra[fixture] ?? {}),
+      };
+      for (const [path, data] of Object.entries(files)) {
+        writeFileSync(join(temp, path), JSON.stringify(data));
+      }
+      const result = spawnSync(process.execPath, ['--input-type=module', '-e', script ?? ''], {
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          RUNNER_TEMP: temp,
+          UPDATED_DEPENDENCIES_JSON: JSON.stringify(updated),
+        },
+      });
+      expect(result.status, result.stdout + result.stderr).toBe(expected);
+    } finally {
+      rmSync(temp, { recursive: true, force: true });
+    }
+  });
+
+  it('通常更新のマージは公開日ガードと同じ head の5種CIを通す', () => {
+    const checks = steps.find((step) => step.id === 'update-checks');
     expect(checks?.if).toBe(
-      "steps.patch-policy.outputs.eligible == 'true' && steps.release-age.outcome == 'success'"
+      "steps.update-policy.outputs.eligible == 'true' && steps.release-age.outcome == 'success'"
     );
     for (const file of [
       'test',
@@ -484,9 +604,82 @@ describe('Dependabot の通常パッチ', () => {
       expect(str(checks?.run)).toContain(`".github/workflows/${file}.yml"`);
     }
     expect(str(checks?.run)).toContain('.head_sha == $head');
-    const merge = steps.find((step) => step.name === '通常パッチを develop へ squash マージする');
-    expect(merge?.if).toBe("steps.patch-checks.outputs.passed == 'true'");
+    const merge = steps.find((step) => step.name === '通常更新を develop へ squash マージする');
+    expect(merge?.if).toBe("steps.update-checks.outputs.passed == 'true'");
     expect(str(merge?.run)).toContain('.base.ref == "develop"');
     expect(str(merge?.run)).toContain('--match-head-commit "$HEAD_SHA"');
+    expect(str(merge?.run)).not.toContain('--auto');
+  });
+
+  it('公開日ガードは通常更新でも advisory の例外を持たない', () => {
+    const patched = steps.find((step) => step.id === 'patched');
+    expect(patched?.if).toBe("steps.decide.outputs.reason == ''");
+  });
+});
+
+describe('自動マージしない理由のコメント', () => {
+  const jobs = asRecord(asRecord(parse(autoMerge))?.jobs);
+  const step = getSteps(asRecord(jobs?.['auto-merge'])).find(
+    (s) => s.name === '自動マージしない理由をコメント'
+  );
+
+  // gh を差し替え、投稿されるはずの本文を読み取る
+  function comment(env: Record<string, string>) {
+    const temp = mkdtempSync(join(tmpdir(), 'devtools-comment-'));
+    try {
+      writeFileSync(
+        join(temp, 'gh'),
+        '#!/bin/bash\nwhile [ $# -gt 0 ]; do [ "$1" = --body-file ] && cp "$2" "$RUNNER_TEMP/posted"; shift; done\n',
+        { mode: 0o755 }
+      );
+      const result = spawnSync('bash', ['-c', str(step?.run)], {
+        env: {
+          ...process.env,
+          PATH: `${temp}:${process.env.PATH}`,
+          RUNNER_TEMP: temp,
+          PR_URL: 'https://example.invalid/pr/1',
+          HEAD_SHA: 'abc',
+          REASON: '',
+          UPDATE_REASON: '',
+          UPDATE_POLICY: '',
+          UPDATE_ELIGIBLE: '',
+          RELEASE_AGE: '',
+          ...env,
+        },
+        encoding: 'utf8',
+      });
+      expect(result.status, result.stderr).toBe(0);
+      return readFileSync(join(temp, 'posted'), 'utf8');
+    } finally {
+      rmSync(temp, { recursive: true, force: true });
+    }
+  }
+  const alertReason = 'OPEN の Dependabot alert に対応する security update ではない';
+
+  it.each([
+    [
+      '通常更新の対象外',
+      { REASON: alertReason, UPDATE_POLICY: 'success', UPDATE_REASON: 'astro はメジャー更新' },
+      'astro はメジャー更新',
+    ],
+    [
+      '通常更新の判定が異常終了',
+      { REASON: alertReason, UPDATE_POLICY: 'failure' },
+      '通常更新の判定に失敗した',
+    ],
+    [
+      '通常更新の公開日ガードで fail',
+      { REASON: alertReason, UPDATE_ELIGIBLE: 'true', RELEASE_AGE: 'failure' },
+      'lockfile の確認で fail',
+    ],
+    [
+      '通常更新の差分・CI で止まった',
+      { REASON: alertReason, UPDATE_ELIGIBLE: 'true', RELEASE_AGE: 'success' },
+      '通常更新の差分または CI',
+    ],
+    ['security update の公開日ガードで fail', { RELEASE_AGE: 'failure' }, 'lockfile の確認で fail'],
+    ['security update の対象外', { REASON: 'semver-major の更新' }, 'semver-major の更新'],
+  ])('%s', (_label, env, expected) => {
+    expect(comment(env)).toContain(`- 理由: ${expected}`);
   });
 });

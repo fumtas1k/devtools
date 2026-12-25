@@ -1,6 +1,8 @@
 name: Dependabot security auto-merge
 
-# 通常パッチは狭い許可リストに限り、同じ head の CI を確認してから develop に取り込む。
+# alert のない npm の通常更新は、直接依存のパッチ・マイナーだけを、同じ head の CI が
+# すべて成功してから develop に squash する（docs/decisions.md [203]）。メジャー・0.x のマイナー・
+# プレリリース・Playwright / Vite・github-actions の更新は対象外で、人（またはルーティン）が判断する。
 
 # Dependabot の npm security update PR を、条件を満たすときだけ develop へ即時 auto-merge する
 # （docs/decisions.md [132]）。CI（ruleset の required checks）が green になった時点で
@@ -144,8 +146,10 @@ jobs:
             echo "自動マージしない: $reason"
           fi
 
-      - name: 通常パッチの対象を判定
-        id: patch-policy
+      # 通常更新（alert なし）はパッチ・マイナーだけを対象にする（docs/decisions.md [195] / [203]）。
+      # 対象外なら reason を残して終える。security update の PR は decide の理由をそのまま使う
+      - name: 通常更新の対象を判定
+        id: update-policy
         if: steps.decide.outputs.reason != ''
         env:
           BASE_REF: ${{ github.base_ref }}
@@ -153,25 +157,43 @@ jobs:
           PACKAGE_ECOSYSTEM: ${{ steps.meta.outputs.package-ecosystem }}
           ALERT_STATE: ${{ steps.meta.outputs.alert-state }}
           GHSA_ID: ${{ steps.meta.outputs.ghsa-id }}
-          UPDATE_TYPE: ${{ steps.meta.outputs.update-type }}
-          DEPENDENCY_NAME: ${{ steps.meta.outputs.dependency-names }}
-          DEPENDENCY_TYPE: ${{ steps.meta.outputs.dependency-type }}
-          PREVIOUS_VERSION: ${{ steps.meta.outputs.previous-version }}
-          NEW_VERSION: ${{ steps.meta.outputs.new-version }}
+          UPDATED_DEPENDENCIES_JSON: ${{ steps.meta.outputs.updated-dependencies-json }}
         shell: bash
         run: |
           set -euo pipefail
-          [[ "$BASE_REF" == develop && "$HEAD_REPO" == "$GITHUB_REPOSITORY" ]] || exit 0
-          [[ "$PACKAGE_ECOSYSTEM" == npm_and_yarn && -z "$ALERT_STATE" && -z "$GHSA_ID" ]] || exit 0
-          [[ "$UPDATE_TYPE" == version-update:semver-patch && "$DEPENDENCY_TYPE" == direct:development ]] || exit 0
-          case "$DEPENDENCY_NAME" in
-            prettier|@types/jmespath) ;;
-            *) exit 0 ;;
-          esac
-          stable='^(0|[1-9][0-9]{0,7})\.(0|[1-9][0-9]{0,7})\.(0|[1-9][0-9]{0,7})$'
-          [[ "$PREVIOUS_VERSION" =~ $stable && "$NEW_VERSION" =~ $stable ]] || exit 0
-          [[ "${PREVIOUS_VERSION%.*}" == "${NEW_VERSION%.*}" ]] || exit 0
-          (( 10#${NEW_VERSION##*.} > 10#${PREVIOUS_VERSION##*.} )) || exit 0
+          [[ -z "$ALERT_STATE" && -z "$GHSA_ID" ]] || exit 0
+          reject() {
+            echo "reason=$1" >> "$GITHUB_OUTPUT"
+            echo "通常更新の自動マージ対象外: $1"
+            exit 0
+          }
+          [[ "$BASE_REF" == develop ]] || reject "develop 以外に向けた PR"
+          [[ "$HEAD_REPO" == "$GITHUB_REPOSITORY" ]] || reject "fork からの PR"
+          [[ "$PACKAGE_ECOSYSTEM" == npm_and_yarn ]] || reject "npm 以外の更新"
+          # 依存ごとに判定し、最初に見つかった対象外の理由を返す（全部対象なら空文字）
+          reason=$(jq -r '
+            def stable: type == "string" and test("^(0|[1-9][0-9]{0,7})\\.(0|[1-9][0-9]{0,7})\\.(0|[1-9][0-9]{0,7})$");
+            def nums: split(".") | map(tonumber);
+            if type != "array" or length == 0 then "更新内容を取得できない"
+            elif ([.[].dependencyName] | length) != ([.[].dependencyName] | unique | length) then "同じパッケージが重複している"
+            else
+              map(
+                if (.dependencyName | type) != "string" or (.dependencyName | test("^(@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*$") | not) then "パッケージ名が想定外"
+                elif (.dependencyName | IN("@playwright/test", "playwright", "playwright-core", "vite")) then "\(.dependencyName) は自動マージの対象外"
+                elif (.dependencyType | IN("direct:production", "direct:development") | not) then "\(.dependencyName) は直接依存ではない"
+                elif ((.prevVersion | stable) and (.newVersion | stable) | not) then "\(.dependencyName) の版が安定版の x.y.z ではない"
+                elif (.updateType | IN("version-update:semver-patch", "version-update:semver-minor") | not) then "\(.dependencyName) はパッチ・マイナー以外の更新"
+                else
+                  (.prevVersion | nums) as $p | (.newVersion | nums) as $n
+                  | if $n[0] != $p[0] then "\(.dependencyName) はメジャー更新"
+                    elif $n <= $p then "\(.dependencyName) の新しい版が前の版より新しくない"
+                    elif $p[0] == 0 and $p[1] == 0 then "\(.dependencyName) は 0.0.x の更新"
+                    elif $p[0] == 0 and $n[1] != $p[1] then "\(.dependencyName) は 0.x のマイナー更新"
+                    else empty end
+                end
+              ) | .[0] // ""
+            end' <<<"$UPDATED_DEPENDENCIES_JSON" 2>/dev/null) || reject "更新内容を解析できない"
+          if [ -n "$reason" ]; then reject "$reason"; fi
           echo "eligible=true" >> "$GITHUB_OUTPUT"
 
       # advisory が指定する修正版だけを公開直後でも許可する。推移的依存では Dependabot が
@@ -193,20 +215,20 @@ jobs:
 
       # 判定に使うスクリプトは base 側のものを使う（変更ファイルの確認と合わせた多層防御）
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: steps.decide.outputs.reason == '' || steps.patch-policy.outputs.eligible == 'true'
+        if: steps.decide.outputs.reason == '' || steps.update-policy.outputs.eligible == 'true'
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           fetch-depth: 0
           persist-credentials: false
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        if: steps.decide.outputs.reason == '' || steps.patch-policy.outputs.eligible == 'true'
+        if: steps.decide.outputs.reason == '' || steps.update-policy.outputs.eligible == 'true'
         with:
           node-version-file: .node-version
 
       - name: lockfile に入った公開直後の版を検出
         id: release-age
-        if: steps.decide.outputs.reason == '' || steps.patch-policy.outputs.eligible == 'true'
+        if: steps.decide.outputs.reason == '' || steps.update-policy.outputs.eligible == 'true'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -254,50 +276,58 @@ jobs:
           gh pr merge "$PR_URL" --auto --squash --match-head-commit "$HEAD_SHA" --subject "$subject" --body-file "$body_file"
           echo "auto-merge を有効化: $subject"
 
-      - name: 通常パッチの CI を確認
-        id: patch-checks
-        if: steps.patch-policy.outputs.eligible == 'true' && steps.release-age.outcome == 'success'
+      - name: 通常更新の差分と CI を確認
+        id: update-checks
+        if: steps.update-policy.outputs.eligible == 'true' && steps.release-age.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          NAME: ${{ steps.meta.outputs.dependency-names }}
-          VERSION: ${{ steps.meta.outputs.new-version }}
-          PREVIOUS_VERSION: ${{ steps.meta.outputs.previous-version }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          UPDATED_DEPENDENCIES_JSON: ${{ steps.meta.outputs.updated-dependencies-json }}
         timeout-minutes: 13
         shell: bash
         run: |
           set -euo pipefail
           git show "$BASE_SHA:package.json" > "$RUNNER_TEMP/base-package.json"
           git show "$HEAD_SHA:package.json" > "$RUNNER_TEMP/head-package.json"
+          # manifest は対象の版指定だけが変わり、lockfile の対象は前後の版が一致すること。
+          # 推移的依存の入れ替えは許すが、新しく入る版はすべて release-age で公開 7 日以上を確認済み
           node --input-type=module -e '
             import { isDeepStrictEqual } from "node:util";
             import { readFileSync } from "node:fs";
-            import { collectChangedPackages } from "./scripts/check-lockfile-release-age.mjs";
             const read = (name) => JSON.parse(readFileSync(process.env.RUNNER_TEMP + "/" + name, "utf8"));
             const base = read("base-lock.json");
             const head = read("head-lock.json");
             const basePackage = read("base-package.json");
             const headPackage = read("head-package.json");
-            const name = process.env.NAME;
-            const path = "node_modules/" + name;
-            const entries = collectChangedPackages(base, head);
-            const versionsMatch =
-              base.packages[path]?.version === process.env.PREVIOUS_VERSION &&
-              head.packages[path]?.version === process.env.VERSION &&
-              base.packages[""]?.devDependencies?.[name] === basePackage.devDependencies?.[name] &&
-              head.packages[""]?.devDependencies?.[name] === headPackage.devDependencies?.[name];
-            const removeTarget = (manifest) => {
-              const devDependencies = { ...manifest.devDependencies };
-              delete devDependencies[name];
-              return { ...manifest, devDependencies };
-            };
-            if (!versionsMatch || !basePackage.devDependencies?.[name] || !headPackage.devDependencies?.[name] ||
-                !isDeepStrictEqual(removeTarget(basePackage), removeTarget(headPackage)) ||
-                entries.length !== 1 || entries[0].name !== name || entries[0].version !== process.env.VERSION) {
-              console.log("通常パッチの対象・バージョン・manifest 差分が一致しないため自動マージしない");
+            const deps = JSON.parse(process.env.UPDATED_DEPENDENCIES_JSON);
+            const fail = (message) => {
+              console.log(message + "ため自動マージしない");
               process.exit(1);
-            }'
+            };
+            const sections = { "direct:production": "dependencies", "direct:development": "devDependencies" };
+            if (!Array.isArray(deps) || deps.length === 0) fail("更新内容が取れない");
+            const strip = (manifest) => {
+              const copy = structuredClone(manifest ?? {});
+              for (const dep of deps) delete copy[sections[dep.dependencyType]]?.[dep.dependencyName];
+              return copy;
+            };
+            for (const dep of deps) {
+              const section = sections[dep.dependencyType];
+              const name = dep.dependencyName;
+              const path = "node_modules/" + name;
+              if (!section) fail(name + " が直接依存ではない");
+              const matches =
+                typeof basePackage[section]?.[name] === "string" &&
+                typeof headPackage[section]?.[name] === "string" &&
+                base.packages[path]?.version === dep.prevVersion &&
+                head.packages[path]?.version === dep.newVersion &&
+                base.packages[""]?.[section]?.[name] === basePackage[section][name] &&
+                head.packages[""]?.[section]?.[name] === headPackage[section][name];
+              if (!matches) fail(name + " の manifest / lockfile の版が更新内容と一致しない");
+            }
+            if (!isDeepStrictEqual(strip(basePackage), strip(headPackage))) fail("package.json に対象外の差分がある");
+            if (!isDeepStrictEqual(strip(base.packages[""]), strip(head.packages[""]))) fail("lockfile のルートに対象外の差分がある");'
           required='[".github/workflows/test.yml",".github/workflows/visual-regression.yml",".github/workflows/codeql.yml",".github/workflows/security-audit.yml",".github/workflows/codex-rules-smoke.yml"]'
           for ((attempt=1; attempt<=32; attempt++)); do
             runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$HEAD_SHA&event=pull_request&per_page=100")
@@ -318,16 +348,15 @@ jobs:
           done
           echo "CI が制限時間内に揃わなかったため自動マージしない"
 
-      - name: 通常パッチを develop へ squash マージする
-        if: steps.patch-checks.outputs.passed == 'true'
+      - name: 通常更新を develop へ squash マージする
+        if: steps.update-checks.outputs.passed == 'true'
         env:
           GH_TOKEN: ${{ steps.write-token.outputs.token }}
           PR_URL: ${{ github.event.pull_request.html_url }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          DEPENDENCY_NAME: ${{ steps.meta.outputs.dependency-names }}
-          NEW_VERSION: ${{ steps.meta.outputs.new-version }}
+          UPDATED_DEPENDENCIES_JSON: ${{ steps.meta.outputs.updated-dependencies-json }}
         shell: bash
         run: |
           set -euo pipefail
@@ -336,32 +365,50 @@ jobs:
             .state == "open" and .draft == false and .base.ref == "develop" and .base.sha == $base
             and .head.sha == $head and .head.repo.full_name == $repo
             and .user.login == "dependabot[bot]"' <<<"$pr" > /dev/null
-          subject="build(deps-dev): $DEPENDENCY_NAME を $NEW_VERSION に更新する (#$PR_NUMBER)"
-          body_file="$RUNNER_TEMP/patch-squash-body.md"
-          printf '%s\n' "許可リスト内の npm 通常パッチ。公開日と同じ head の CI を確認済み。" > "$body_file"
+          # 名前と版は update-policy で形式を確認済み
+          scope=$(jq -r 'if any(.[]; .dependencyType == "direct:production") then "deps" else "deps-dev" end' <<<"$UPDATED_DEPENDENCIES_JSON")
+          count=$(jq -r 'length' <<<"$UPDATED_DEPENDENCIES_JSON")
+          first=$(jq -r '.[0].dependencyName' <<<"$UPDATED_DEPENDENCIES_JSON")
+          if [ "$count" = "1" ]; then
+            subject="build($scope): $first を $(jq -r '.[0].newVersion' <<<"$UPDATED_DEPENDENCIES_JSON") に更新する (#$PR_NUMBER)"
+          else
+            subject="build($scope): $first ほか $((count - 1)) 件を更新する (#$PR_NUMBER)"
+          fi
+          body_file="$RUNNER_TEMP/update-squash-body.md"
+          {
+            echo "Dependabot の通常更新（パッチ・マイナー）。公開日と同じ head の CI を確認済み（docs/decisions.md [203]）。"
+            echo ""
+            jq -r '.[] | "- \(.dependencyName): \(.prevVersion) → \(.newVersion)"' <<<"$UPDATED_DEPENDENCIES_JSON"
+          } > "$body_file"
           gh pr merge "$PR_URL" --squash --match-head-commit "$HEAD_SHA" --subject "$subject" --body-file "$body_file"
 
       - name: 自動マージしない理由をコメント
-        if: "!cancelled() && steps.write-token.outcome == 'success' && ((steps.decide.outputs.reason != '' && steps.patch-policy.outputs.eligible != 'true') || steps.release-age.outcome == 'failure' || (steps.patch-policy.outputs.eligible == 'true' && steps.patch-checks.outputs.passed != 'true'))"
+        if: "!cancelled() && steps.write-token.outcome == 'success' && ((steps.decide.outputs.reason != '' && steps.update-policy.outputs.eligible != 'true') || steps.release-age.outcome == 'failure' || (steps.update-policy.outputs.eligible == 'true' && steps.update-checks.outputs.passed != 'true'))"
         env:
           GH_TOKEN: ${{ steps.write-token.outputs.token }}
           PR_URL: ${{ github.event.pull_request.html_url }}
           REASON: ${{ steps.decide.outputs.reason }}
-          PATCH_ELIGIBLE: ${{ steps.patch-policy.outputs.eligible }}
-          PATCH_AGE: ${{ steps.release-age.outcome }}
+          UPDATE_REASON: ${{ steps.update-policy.outputs.reason }}
+          UPDATE_POLICY: ${{ steps.update-policy.outcome }}
+          UPDATE_ELIGIBLE: ${{ steps.update-policy.outputs.eligible }}
+          RELEASE_AGE: ${{ steps.release-age.outcome }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         shell: bash
         run: |
           set -euo pipefail
-          if [ "$PATCH_ELIGIBLE" = "true" ] && [ "$PATCH_AGE" = "success" ]; then
-            REASON="通常パッチの差分または CI が条件を満たさない（workflow のログを確認）"
-          elif [ -z "$REASON" ] || [ "$PATCH_ELIGIBLE" = "true" ]; then
+          if [ "$UPDATE_ELIGIBLE" = "true" ] && [ "$RELEASE_AGE" = "success" ]; then
+            REASON="通常更新の差分または CI が条件を満たさない（workflow のログを確認）"
+          elif [ "$RELEASE_AGE" = "failure" ] || [ -z "$REASON" ] || [ "$UPDATE_ELIGIBLE" = "true" ]; then
             REASON="lockfile の確認で fail した（公開から 7 日未満・公開日時の取れない・registry 外の版がある、またはガードの実行に失敗）。workflow のログを確認すること"
+          elif [ "$UPDATE_POLICY" = "failure" ]; then
+            REASON="通常更新の判定に失敗した（workflow のログを確認）"
+          elif [ -n "$UPDATE_REASON" ]; then
+            REASON="$UPDATE_REASON"
           fi
           body_file="$RUNNER_TEMP/comment.md"
           printf '%s\n' \
             "この PR は develop へ自動マージしません（\`$HEAD_SHA\`）。" \
             "" \
             "- 理由: $REASON" \
-            "- 判断して手動でマージしてください（docs/decisions.md [132]）" > "$body_file"
+            "- 判断して手動でマージしてください（docs/decisions.md [132] / [203]）" > "$body_file"
           gh pr comment "$PR_URL" --body-file "$body_file"
