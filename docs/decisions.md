@@ -6142,3 +6142,26 @@ JWT デコーダー（閲覧・検証側）の対として、テスト用トー�
 - `onFailure: "block"` と判定の内容は変えない。変数が解決できない場合も Bash が止まり、判定なしでは通らない。
 - `tests/meta/gh-api-guard.test.ts` が、登録どおりの引数でサブフォルダから起動しても判定が効くことと、相対パスの登録が混ざらないことを検査する。
 - statusLine は変えない。表示だけの機能で、`CLAUDE_PROJECT_DIR` が使えるかを公式ドキュメントで確認できていない。
+
+## [202] 受け入れシナリオ（tests/e2e）を消す・skip する変更を CI で落とす
+
+**2026-12-25 | ステータス: 採用**
+
+- 背景: エージェントに実装を任せると、実装ではなくテストの側を直して CI を通す道が残る。合否の基準である E2E を、エージェントが黙って弱められないようにする。
+- 置き場所: 新しいフォルダ（`tests/acceptance/`）には分けず、今の `tests/e2e` をそのまま守る。spec は 600 件超の test を持ち、移すと大きな差分とレビュー負担になる。分けても「どのフォルダを守るか」は同じ仕組みで決まるため、まず今の場所で始める。
+- 検知する変更（`scripts/check-acceptance-guard.mjs`）:
+  - spec の削除、`tests/e2e` の spec 以外への移動（拡張子の変更を含む）
+  - `tests/e2e/**/*.ts` で `.skip` / `.fixme` / `.only` / `.fail` や test の別名定義（`test as` / `const test =`）が増える。受け手の名前は問わない（`info.skip()` 等）
+  - spec 内の test 宣言の減少（削除、`//` や `/* */` でのコメントアウト）
+  - `playwright.config.ts` の変更・移動・削除（すべて）
+  - E2E を走らせる workflow（`test.yml` / `visual-regression.yml`）の移動・削除と、`if:` / `continue-on-error:` の行の変更。Dependabot が action の版を上げるため、ファイル全体ではなく行で見る
+  - `package.json` と workflow の `test:e2e` を含む行の削除・書き換え
+  - ガード自身（workflow / スクリプト / meta テスト）の変更
+- 数え方: skip と test 宣言は、差分の行ではなく base（merge-base）と head のファイル全体から、コメントと `'…'` / `"…"` の文字列を除いて数えて比べる。変更行だけで数えると、`/* */` で囲む変更や行頭のコメントの後ろに書いた `test.skip` を見逃した（レビューで実測）。
+- 対象はブランチ名で絞らず、develop 向けのすべての PR にする。規約のブランチ名は `<type>/<slug>` で、`claude/*` 以外のエージェント作業も多い。人の PR でテストを減らすときも承認ラベルで通す。
+- 逃げ道: 人が PR に `acceptance-change-approved` ラベルを付けると、検知内容を warning で出して通す。エージェントはこのラベルを付けない（common.md 3 章）。Claude Code の CLI 経由（`gh api` / `gh pr edit`）ではラベル付与が確認になる（[196]）が、GitHub MCP など他の経路は対象外。GitHub 上ではエージェントの操作もオーナーの操作として記録され、誰が付けたかでは区別できない。
+- `pull_request_target` を使う理由: `pull_request` は PR 側の workflow とスクリプトが動くため、同じ PR でガードを書き換えれば通ってしまう。`pull_request_target` は既定ブランチ（develop、2026-12-25 に API で確認）の版で動く。
+- 安全性: PR のコードは実行しない。checkout は `ref` を指定せず既定ブランチだけを取り出し、`fetch-depth: 0` で取得した PR の head を `git diff` / `git show`（外部 diff ドライバ・textconv なし）で読むだけ。権限は `contents: read` のみで secret を参照せず、`npm ci` もキャッシュも使わない。sha は環境変数で渡して 40 桁を検証し、`run:` に `${{ }}` を埋め込まない。注釈に入れるパスと行は workflow command の仕様どおりエスケープする。これらは `tests/meta/acceptance-guard.test.ts` が陽性対照つきで固定する。
+- 検知しないもの（レビューで見る）: `expect` の期待値を緩める変更、データ駆動の test（`for (const c of cases) test(...)`）の配列から要素を消す変更、`if (false)` や早期 `return` で中身を通らなくする変更、spec 間の test の移動（移動元で誤検知する）。fork からの PR は head を取得できず exit 2 で落ちる（安全側）。
+- 導入時の確認: develop の直近 80 コミットに 1 コミットずつ当てると 2 件を検知した。どちらも人の判断が要る変更だった（#1070 の spec 削除、#979 の E2E 1 件の削除）。action の版上げ（#1039 / #1040）は検知しなかった。
+- 限界: `pull_request_target` は既定ブランチの workflow を使うため、このガードを足した PR 自身では動かない。マージ後の PR から動く。PR の Checks への表示、ruleset の required status checks での選択、ラベル付与後の再判定は、マージ後にダミー PR で確認して追記する。必須チェックにするには、develop の ruleset に `acceptance-guard` を足す（リポジトリ設定はオーナーが行う）。

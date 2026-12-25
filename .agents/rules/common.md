@@ -38,6 +38,7 @@
 > **正本**: `docs/playbooks/e2e-validation.md`（手順を変える場合は playbook 側を先に編集する）
 
 - **E2E は実装と同時に書く**: バグ修正・UI 挙動の変更ではコミット前に該当ケースの E2E を追加する。
+- **既存の E2E を消す・skip して CI を通さない**: Acceptance Guard が落とす。変える理由があれば PR 本文に書き、承認ラベル `acceptance-change-approved` は人に任せる（エージェントは付けない。`docs/decisions.md` [202]）。
 - **push 前に必須**: `npm run format:check` / `npm run test` / `node_modules/.bin/astro check` / `npm run test:e2e`。`npm run lint` もコミット前に推奨（CI は `format:check` の直後に lint を走らせる）。
   - CI の `test` ジョブは `format:check` を最初に走らせる。`Write` / `Edit` で作った Markdown の整形崩れは `npm run test` では検出できない（PR #753）。
   - **`astro check` は CI で errors / warnings / hints すべて 0 件を強制**する。ローカルは hint があっても exit 0 なので、非推奨 API の hint も先送りしない（PR #764）。
