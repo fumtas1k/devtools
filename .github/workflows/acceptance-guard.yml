@@ -4,14 +4,17 @@ name: Acceptance Guard
 # エージェントが「テストの側を直して CI を通す」道をふさぐ。正しい理由でテストを変えるときは、
 # 人が PR に acceptance-change-approved ラベルを付けて通す（エージェントは付けない）。
 #
-# pull_request_target を使う理由: workflow とガード本体を既定ブランチ（develop）の版で動かし、
-# 同じ PR でガードを書き換えて通す道をふさぐため（pull_request だと PR 側の版が動く）。
-# 安全性: PR のコードは実行しない。checkout は ref を指定せず既定ブランチだけを取り出し、
-# PR の変更は fetch 済みのオブジェクトを git diff で読むだけ。secret は参照せず、権限は contents: read のみ。
-# npm ci もキャッシュも使わない（PR 側の依存やキャッシュを信頼の文脈に持ち込まない）。
+# トリガーは pull_request（docs/decisions.md [203]）。GitHub は 2026-12-02 から公開リポジトリの
+# pull_request_target を既定でブロックし、当初の pull_request_target 版は startup_failure になった。
+# ガード本体（スクリプト）は実行時点の develop の版を checkout して動かし、同じ PR でスクリプトを
+# 書き換えて通す道をふさぐ。この workflow ファイル自体は PR 側の版が動く。スクリプトの呼び出しを
+# 残した書き換えはガード自身の変更として検知されるが、呼び出しを外す書き換えは検知できないため
+# レビューで見る。
+# PR のコードは実行しない。PR の head は fetch 済みのオブジェクトを git diff / git show で読むだけ。
+# 権限は contents: read のみで secret は参照せず、npm ci もキャッシュも使わない。
 
 on:
-  pull_request_target:
+  pull_request:
     branches: [develop]
     # edited: PR の base を後から develop に変えたときにも走らせる
     types: [opened, synchronize, reopened, ready_for_review, edited, labeled, unlabeled]
@@ -27,10 +30,12 @@ jobs:
   acceptance-guard:
     runs-on: ubuntu-latest
     steps:
-      # ref を指定しない = 既定ブランチ。fetch-depth: 0 で全ブランチの履歴を取り、PR の head も
-      # オブジェクトとして手元に置く（作業ツリーには展開しない）
+      # 実行時点の develop を取り出し、そのスクリプトで判定する（PR の base.sha は develop が進んでも
+      # 追従せず、ガード導入前の版を指すことがある）。fetch-depth: 0 で全ブランチの履歴を取り、
+      # PR の head もオブジェクトとして手元に置く（作業ツリーには展開しない）
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: develop
           fetch-depth: 0
           persist-credentials: false
 
@@ -40,7 +45,7 @@ jobs:
 
       - name: 受け入れシナリオの削除・skip・ガードの変更を検知
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           ACCEPTANCE_APPROVED: ${{ contains(github.event.pull_request.labels.*.name, 'acceptance-change-approved') }}
-        run: node scripts/check-acceptance-guard.mjs "$BASE_SHA" "$HEAD_SHA"
+        # base は checkout した develop の先頭。差分は merge-base からの three-dot で取る
+        run: node scripts/check-acceptance-guard.mjs "$(git rev-parse HEAD)" "$HEAD_SHA"

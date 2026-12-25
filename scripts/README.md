@@ -161,7 +161,7 @@ node scripts/check-lockfile-release-age.mjs <base-lock> <head-lock> [--allow <na
 
 ## check-acceptance-guard.mjs
 
-PR の差分から、受け入れシナリオ（`tests/e2e` の Playwright spec）を弱める変更を検知する。spec の削除・`tests/e2e` 外への移動、`skip` / `fixme` / `only` / `fail` や test の別名の増加、test 宣言の減少、`playwright.config.ts` の変更、E2E の workflow の移動・削除や実行条件の変更、`test:e2e` の行の削除・変更、ガード自身の変更が対象。`acceptance-guard.yml` が `pull_request_target` で呼ぶ（`docs/decisions.md` [202]）。
+PR の差分から、受け入れシナリオ（`tests/e2e` の Playwright spec）を弱める変更を検知する。spec の削除・`tests/e2e` 外への移動、`skip` / `fixme` / `only` / `fail` や test の別名の増加、test 宣言の減少、`playwright.config.ts` の変更、E2E の workflow の移動・削除や実行条件の変更、`test:e2e` の行の削除・変更、ガード自身の変更が対象。`acceptance-guard.yml` が `pull_request` で、実行時点の develop の版を呼ぶ（`docs/decisions.md` [202] / [203]）。
 
 ### 使い方
 
