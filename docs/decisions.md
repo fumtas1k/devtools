@@ -6145,7 +6145,7 @@ JWT デコーダー（閲覧・検証側）の対として、テスト用トー�
 
 ## [202] 受け入れシナリオ（tests/e2e）を消す・skip する変更を CI で落とす
 
-**2026-12-25 | ステータス: 採用**
+**2026-12-25 | ステータス: 採用（トリガーは [203] で pull_request に変更）**
 
 - 背景: エージェントに実装を任せると、実装ではなくテストの側を直して CI を通す道が残る。合否の基準である E2E を、エージェントが黙って弱められないようにする。
 - 置き場所: 新しいフォルダ（`tests/acceptance/`）には分けず、今の `tests/e2e` をそのまま守る。spec は 600 件超の test を持ち、移すと大きな差分とレビュー負担になる。分けても「どのフォルダを守るか」は同じ仕組みで決まるため、まず今の場所で始める。
@@ -6164,4 +6164,16 @@ JWT デコーダー（閲覧・検証側）の対として、テスト用トー�
 - 安全性: PR のコードは実行しない。checkout は `ref` を指定せず既定ブランチだけを取り出し、`fetch-depth: 0` で取得した PR の head を `git diff` / `git show`（外部 diff ドライバ・textconv なし）で読むだけ。権限は `contents: read` のみで secret を参照せず、`npm ci` もキャッシュも使わない。sha は環境変数で渡して 40 桁を検証し、`run:` に `${{ }}` を埋め込まない。注釈に入れるパスと行は workflow command の仕様どおりエスケープする。これらは `tests/meta/acceptance-guard.test.ts` が陽性対照つきで固定する。
 - 検知しないもの（レビューで見る）: `expect` の期待値を緩める変更、データ駆動の test（`for (const c of cases) test(...)`）の配列から要素を消す変更、`if (false)` や早期 `return` で中身を通らなくする変更、spec 間の test の移動（移動元で誤検知する）。fork からの PR は head を取得できず exit 2 で落ちる（安全側）。
 - 導入時の確認: develop の直近 80 コミットに 1 コミットずつ当てると 2 件を検知した。どちらも人の判断が要る変更だった（#1070 の spec 削除、#979 の E2E 1 件の削除）。action の版上げ（#1039 / #1040）は検知しなかった。
-- 限界: `pull_request_target` は既定ブランチの workflow を使うため、このガードを足した PR 自身では動かない。マージ後の PR から動く。PR の Checks への表示、ruleset の required status checks での選択、ラベル付与後の再判定は、マージ後にダミー PR で確認して追記する。必須チェックにするには、develop の ruleset に `acceptance-guard` を足す（リポジトリ設定はオーナーが行う）。
+- 限界（[203] で `pull_request` に変えたため解消）: `pull_request_target` は既定ブランチの workflow を使うため、このガードを足した PR 自身では動かない。マージ後の PR から動く。PR の Checks への表示、ruleset の required status checks での選択、ラベル付与後の再判定は、マージ後にダミー PR で確認して追記する。必須チェックにするには、develop の ruleset に `acceptance-guard` を足す（リポジトリ設定はオーナーが行う）。
+
+## [203] Acceptance Guard のトリガーを pull_request に変え、develop の版のスクリプトで判定する
+
+**2026-12-25 | ステータス: 採用**
+
+- 背景: GitHub は 2026-12-02 から、公開リポジトリの `pull_request_target` を既定でブロックしている（GitHub Changelog「pull_request_target enforcement begins December 2」）。[202] の workflow は #1075 で 2 回とも startup_failure になり、ジョブが始まらず check run も作られなかった。`acceptance-guard` は develop の ruleset の必須チェックに入っていたため、PR がマージできなくなった。
+- 決断: トリガーを `pull_request` に変える。checkout は `ref: develop` で実行時点の develop を取り出し、そのスクリプトで判定する。base は checkout した develop の先頭（`git rev-parse HEAD`）で、差分は merge-base からの three-dot で取る。`fetch-depth: 0` で PR の head もオブジェクトとして手元に置く（作業ツリーには展開しない）。
+- `pull_request.base.sha` を使わない理由: PR の base.sha は develop が進んでも追従しない。#1072・#1073 は base.sha がガード導入前（21c0957）のままで、その版にはスクリプトが無く exit 1 になる。base を古いまま head だけ rebase した PR では、差分に develop 側のコミットが混ざって誤検知もする。
+- 失うもの: workflow ファイル自体は PR 側の版が動くため、同じ PR で workflow からスクリプトの呼び出しを外せば判定を外せる。スクリプトの書き換えは develop の版で判定するので効かない。呼び出しを残した workflow の書き換えはガード自身の変更として検知される。呼び出しを外す差分は小さく目立つため、レビューで見る。
+- 採らなかった案: Settings → Actions → Policies のイベントポリシーで、この workflow のパスに限って `pull_request_target` を許可する。workflow 自体の書き換えにも強いままだが、オーナーがセキュリティ設定を緩める必要がある。主な脅威は「エージェントが手軽にテストを弱める」ことで、`test.skip` の追加や spec の削除は `pull_request` でも検知できるため、設定変更なしで動く案を採った。将来ポリシーで許可するなら、[202] の形に戻せる。
+- この変更自体がガード自身の変更なので、この PR はガードに落とされる（develop の版のスクリプトが判定する）。マージにはオーナーの承認ラベルが要る。マージ前の develop の版の workflow（pull_request_target）は引き続き startup_failure になるが、check run を作らないため、この PR の `pull_request` 版の結果が必須チェックに使われる。
+- 安全性は [202] と同じ: PR のコードは実行せず、`contents: read` のみ、secret・`npm ci`・キャッシュなし。`tests/meta/acceptance-guard.test.ts` がトリガー・checkout の ref と fetch-depth を陽性対照つきで固定する。

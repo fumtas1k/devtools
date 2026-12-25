@@ -487,7 +487,7 @@ describe('countTestDecls / countSkipMarkers', () => {
 });
 
 // ---------------------------------------------------------------------------
-// workflow の安全上の前提（pull_request_target で PR のコードを実行しない）を固定する
+// workflow の安全上の前提（PR のコードを実行せず、develop の版のスクリプトで判定する）を固定する（[203]）
 // ---------------------------------------------------------------------------
 
 type Doc = Record<string, unknown>;
@@ -495,9 +495,9 @@ const asRecord = (value: unknown): Doc | null =>
   value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Doc) : null;
 const str = (value: unknown): string => (typeof value === 'string' ? value : '');
 
-const EXPECTED_RUN = 'node scripts/check-acceptance-guard.mjs "$BASE_SHA" "$HEAD_SHA"';
+const EXPECTED_CHECKOUT_REF = 'develop';
+const EXPECTED_RUN = 'node scripts/check-acceptance-guard.mjs "$(git rev-parse HEAD)" "$HEAD_SHA"';
 const EXPECTED_ENV = {
-  BASE_SHA: '${{ github.event.pull_request.base.sha }}',
   HEAD_SHA: '${{ github.event.pull_request.head.sha }}',
   ACCEPTANCE_APPROVED: `\${{ contains(github.event.pull_request.labels.*.name, '${APPROVAL_LABEL}') }}`,
 };
@@ -508,17 +508,18 @@ export function collectWorkflowViolations(workflowText: string): string[] {
   const violations: string[] = [];
 
   const on = asRecord(parsed.on);
-  if (Object.keys(on ?? {}).join(',') !== 'pull_request_target') {
-    violations.push('must be triggered by pull_request_target only');
+  // pull_request_target は公開リポジトリで既定でブロックされ、startup_failure になる（[203]）
+  if (Object.keys(on ?? {}).join(',') !== 'pull_request') {
+    violations.push('must be triggered by pull_request only');
   }
-  const branches = asRecord(on?.pull_request_target)?.branches;
+  const branches = asRecord(on?.pull_request)?.branches;
   if (JSON.stringify(branches) !== JSON.stringify(['develop'])) {
-    violations.push('pull_request_target must target develop only');
+    violations.push('pull_request must target develop only');
   }
-  const types = asRecord(on?.pull_request_target)?.types;
+  const types = asRecord(on?.pull_request)?.types;
   for (const type of ['opened', 'synchronize', 'reopened', 'edited', 'labeled', 'unlabeled']) {
     if (!Array.isArray(types) || !types.includes(type)) {
-      violations.push(`pull_request_target types must include ${type}`);
+      violations.push(`pull_request types must include ${type}`);
     }
   }
   if (JSON.stringify(parsed.permissions) !== JSON.stringify({ contents: 'read' })) {
@@ -536,8 +537,12 @@ export function collectWorkflowViolations(workflowText: string): string[] {
     const uses = str(step?.uses);
     const withArgs = asRecord(step?.with) ?? {};
     if (uses.startsWith('actions/checkout@')) {
-      if ('ref' in withArgs || 'repository' in withArgs) {
-        violations.push('checkout must not set ref / repository (PR のコードを取り出さない)');
+      // 判定に使うスクリプトは実行時点の develop の版（PR 側の書き換えを効かせない）
+      if (withArgs.ref !== EXPECTED_CHECKOUT_REF || 'repository' in withArgs) {
+        violations.push('checkout must check out develop (PR のコードを取り出さない)');
+      }
+      if (withArgs['fetch-depth'] !== 0) {
+        violations.push('checkout must set fetch-depth: 0 (PR の head を手元に置く)');
       }
       if (withArgs['persist-credentials'] !== false) {
         violations.push('checkout must set persist-credentials: false');
@@ -584,17 +589,27 @@ describe('acceptance-guard.yml', () => {
 
   it.each([
     [
-      'pull_request に変更',
-      mutate('  pull_request_target:\n', '  pull_request:\n'),
-      'pull_request_target only',
+      'pull_request_target に戻す（公開リポジトリでは起動しない）',
+      mutate('  pull_request:\n', '  pull_request_target:\n'),
+      'pull_request only',
     ],
     [
-      'checkout で PR の head を取り出す',
+      'checkout で PR の head を取り出す（PR 側のスクリプトが動く）',
       mutate(
-        '          fetch-depth: 0\n',
-        '          fetch-depth: 0\n          ref: ${{ github.event.pull_request.head.sha }}\n'
+        '          ref: develop\n',
+        '          ref: ${{ github.event.pull_request.head.sha }}\n'
       ),
-      'must not set ref',
+      'must check out develop',
+    ],
+    [
+      'checkout の ref を外す（マージコミット = PR 側の版が動く）',
+      mutate('          ref: develop\n', ''),
+      'must check out develop',
+    ],
+    [
+      'fetch-depth を外す（PR の head が手元に無くなる）',
+      mutate('          fetch-depth: 0\n', ''),
+      'fetch-depth: 0',
     ],
     [
       'setup-node で cache を使う',
