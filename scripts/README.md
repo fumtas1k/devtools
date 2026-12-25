@@ -158,3 +158,25 @@ node scripts/check-lockfile-release-age.mjs <base-lock> <head-lock> [--allow <na
 ### テスト
 
 `tests/meta/check-lockfile-release-age.test.ts`（PATH 上の偽 `npm` で CLI の経路も検証する）
+
+## check-acceptance-guard.mjs
+
+PR の差分から、受け入れシナリオ（`tests/e2e` の Playwright spec）を弱める変更を検知する。spec の削除・`tests/e2e` 外への移動、`skip` / `fixme` / `only` / `fail` や test の別名の増加、test 宣言の減少、`playwright.config.ts` の変更、E2E の workflow の移動・削除や実行条件の変更、`test:e2e` の行の削除・変更、ガード自身の変更が対象。`acceptance-guard.yml` が `pull_request_target` で呼ぶ（`docs/decisions.md` [202]）。
+
+### 使い方
+
+```bash
+node scripts/check-acceptance-guard.mjs <base-sha> <head-sha>
+```
+
+`ACCEPTANCE_APPROVED=true`（PR に `acceptance-change-approved` ラベルがある）のときは、検知内容を warning で出して通す。
+
+### 終了コード
+
+- `0`: 検知なし、または承認ラベルあり
+- `1`: 検知あり
+- `2`: 引数エラー（40 桁の sha 以外）、または差分を取得できない
+
+### テスト
+
+`tests/meta/acceptance-guard.test.ts`（一時 git リポジトリで違反コミットを作り、CLI の経路で検知することを確かめる。workflow の安全上の前提も固定する）
