@@ -79,6 +79,7 @@ hydration ヘルパーは `astro-island` 配下の**いずれか**の要素に `
 
 - **E2E テストコードの追加は義務**: バグ修正・UI 挙動変更時は E2E テストコードを **必ず実装と同時に書く**。後回し禁止（`.agents/rules/common.md` 3 章）。
 - **`npm run test:e2e` は push 前に必ず実行**: subagent worktree か親セッションで通す。post-PR 代行は不要、CI が最終ゲート。
+- **既存の E2E を消す・skip する変更は CI（Acceptance Guard）が落とす**: spec の削除、`skip` / `fixme` / `only` / `fail` の追加、test 宣言の減少、`playwright.config.ts` の変更、E2E の workflow の実行条件や `test:e2e` の行の変更が対象（`docs/decisions.md` [202]）。正しい理由で変えるときは PR 本文に理由を書き、人が `acceptance-change-approved` ラベルを付ける。**エージェントはこのラベルを付けない**。
 
 ---
 

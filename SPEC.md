@@ -122,6 +122,7 @@ devtools/
 │   ├── dependabot.yml      # security updates の設定（docs/decisions.md [131]）
 │   └── workflows/
 │       ├── test.yml
+│       ├── acceptance-guard.yml    # 受け入れシナリオ（tests/e2e）の削除・skip を検知（[202]）
 │       ├── security-audit.yml  # npm audit gate + 陽性対照（[131]）
 │       ├── codeql.yml          # CodeQL 静的解析（[131]）
 │       ├── dependabot-auto-merge.yml  # security update の develop への自動マージ（[132]）
