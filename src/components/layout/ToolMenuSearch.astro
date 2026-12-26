@@ -58,6 +58,8 @@ const { inputId, listId } = Astro.props;
     const clear = menu.querySelector<HTMLButtonElement>('[data-menu-search] button');
     const status = menu.querySelector<HTMLElement>('[data-menu-search] [role="status"]');
     const categories = menu.querySelectorAll<HTMLElement>('[data-menu-category]');
+    // お気に入り・最近使ったツール（ToolShortcuts）は検索中は隠し、結果をカテゴリ別の一覧に絞る
+    const shortcuts = menu.querySelectorAll<HTMLElement>('[data-menu-shortcuts]');
     if (!input || !clear || !status) continue;
 
     const applySearch = () => {
@@ -75,6 +77,7 @@ const { inputId, listId } = Astro.props;
         category.hidden = count === 0;
         total += count;
       }
+      for (const block of shortcuts) block.hidden = searching;
       clear.hidden = !searching;
       status.textContent = !searching
         ? ''

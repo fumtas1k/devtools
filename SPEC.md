@@ -149,11 +149,13 @@ devtools/
     │   ├── layout/
     │   │   ├── Header.astro
     │   │   ├── Footer.astro
-    │   │   └── Sidebar.astro
+    │   │   ├── Sidebar.astro
+    │   │   └── ToolShortcuts.astro      # サイドバー・ドロワーのお気に入り・最近使ったツール（docs/decisions.md [211]）
     │   ├── ui/
     │   │   ├── CopyButton.tsx
     │   │   ├── DownloadButtonGroup.tsx
     │   │   ├── ErrorMessage.tsx
+    │   │   ├── FavoriteButton.astro     # ツールページ見出しのお気に入りボタン（docs/decisions.md [211]）
     │   │   ├── InputField.tsx
     │   │   ├── OutputField.tsx          # 出力カード共通UI（ラベル＋CopyButton＋readOnly textarea）
     │   │   ├── RelatedTools.astro       # ツールページ末尾の関連ツール（docs/decisions.md [210]）
@@ -235,6 +237,7 @@ devtools/
         ├── base64.ts           # Base64 ツール用の変換（UTF-8・バイト列・Data URI・16 進ダンプ）
         ├── base64url.ts        # base64url 共通ヘルパー（jwt/qr-ticket が利用）
         ├── clipboard.ts
+        ├── toolPrefs.ts        # お気に入り・最近使ったツールの localStorage 読み書き（slug だけ。docs/decisions.md [211]）
         ├── jwt.ts              # JWT パース・フォーマット関数
         ├── jwt-sign.ts         # JWT 署名・鍵ペア生成（Web Crypto）
         ├── url-encode.ts       # URLエンコード/デコード関数
@@ -304,18 +307,19 @@ devtools/
 
 - **レスポンシブ**: モバイルではサイドバーは非表示
 - **ダークモード**: 廃止（Phase 2 で DADS 準拠の設計を行う予定。→ [docs/decisions.md](docs/decisions.md) #003）
-- **サイドバー**: ツール一覧をカテゴリ別に表示。現在のツールをハイライト
+- **サイドバー**: ツール一覧をカテゴリ別に表示。現在のツールをハイライト。一覧の上にお気に入りと最近使ったツール（開いているツール自身は除く）を出す（docs/decisions.md [211]）
 
 ### 3.2 トップページ（`/`）
 
 - ヒーローセクション（キャッチコピー）
 - カテゴリタブ（すべて / 生成 / コード・バーコード / エンコード・デコード / 変換・解析）で絞り込み
 - ツールカードグリッド（SVGアイコン・ツール名・1行説明・カテゴリバッジ）
+- お気に入り・最近使ったツール（ブラウザの localStorage に slug だけを保存。あるときだけ検索欄の下に出し、最近使ったツールは「履歴を消す」で消せる。docs/decisions.md [211]）
 
 ### 3.3 ツールページ（`/tools/[slug]`）
 
 - パンくずリスト（ホーム > カテゴリ > ツール名）
-- ツール名 + 1行説明
+- ツール名 + 1行説明 + お気に入りボタン
 - **ツール本体**（React Island。ファーストビューは `client:load`、スクロール外は `client:visible`）
 - 「このツールについて」セクション（使い方・ユースケース）
 - 関連ツールリンク
@@ -1734,7 +1738,7 @@ Phase 2 でアクセシビリティ要件（コントラスト比 4.5:1）を満
   - [x] JWT生成（`jwt-generator`）
   - [ ] パスワード生成、その他の候補
 - [ ] 全文検索
-- [ ] お気に入り（localStorage）
+- [x] お気に入り・最近使ったツール（localStorage。docs/decisions.md [211]）
 - [ ] OGP画像自動生成
 
 ### フロントエンドデザインリファクタリング

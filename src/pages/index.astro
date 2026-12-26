@@ -96,6 +96,36 @@ const jsonLd = {
         ></p>
       </div>
 
+      <!-- お気に入り・最近使ったツール（localStorage の slug から下の一覧のカードを複製。docs/decisions.md [211]） -->
+      <div id="home-shortcuts">
+        <section
+          aria-labelledby="home-favorites-heading"
+          class="mb-8"
+          data-home-group="favorites"
+          hidden
+        >
+          <h2 id="home-favorites-heading" class="mb-4 font-bold section-heading text-default">
+            お気に入り
+          </h2>
+          <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" data-home-list></div>
+        </section>
+        <section aria-labelledby="home-recent-heading" class="mb-8" data-home-group="recent" hidden>
+          <div class="mb-4 flex items-center justify-between gap-4">
+            <h2 id="home-recent-heading" class="font-bold section-heading text-default">
+              最近使ったツール
+            </h2>
+            <button
+              type="button"
+              id="clear-recent"
+              class="btn-action btn-action--text inline-flex shrink-0 items-center justify-center whitespace-nowrap min-h-9 min-w-20 px-3 py-0.5 rounded-button-sm text-base font-bold leading-none"
+            >
+              履歴を消す
+            </button>
+          </div>
+          <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" data-home-list></div>
+        </section>
+      </div>
+
       <!-- 検索結果（横断絞り込み） -->
       <div id="search-results" hidden>
         <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -304,6 +334,7 @@ const jsonLd = {
   const searchResults = document.getElementById('search-results')!;
   const searchStatus = document.getElementById('search-status')!;
   const resultCards = Array.from(searchResults.querySelectorAll<HTMLElement>('[data-search]'));
+  const homeShortcuts = document.getElementById('home-shortcuts')!;
 
   // 表示制御は `hidden` 属性で行う（`src/styles/base.css` の `[hidden]{display:none!important}`
   // が Tailwind の `.flex` / `.block` に勝つ）。inline style / CSSOM mutation を
@@ -314,6 +345,7 @@ const jsonLd = {
     const searching = tokens.length > 0;
 
     searchClear.hidden = !searching;
+    homeShortcuts.hidden = searching;
     tabBar.hidden = searching;
     panels.hidden = searching;
     searchResults.hidden = !searching;
@@ -340,5 +372,72 @@ const jsonLd = {
     searchInput.value = '';
     applySearch();
     searchInput.focus();
+  });
+</script>
+
+<script>
+  // お気に入り・最近使ったツール（Issue #1090、docs/decisions.md [211]）
+  import {
+    clearRecent,
+    getFavorites,
+    getRecent,
+    isValidSlug,
+    TOOL_PREFS_CHANGE_EVENT,
+  } from '@/utils/toolPrefs';
+
+  const source = document.getElementById('search-results')!;
+  const groups = {
+    favorites: document.querySelector<HTMLElement>('[data-home-group="favorites"]')!,
+    recent: document.querySelector<HTMLElement>('[data-home-group="recent"]')!,
+  };
+  const clearButton = document.getElementById('clear-recent')!;
+
+  /** 一覧のカードを複製する。見出しの階層をそろえるため、カード名は h2 から h3 にする */
+  function cloneCard(slug: string): HTMLElement | null {
+    // isValidSlug で英小文字・数字・ハイフンだけに限っているので、セレクタに埋め込んでも壊れない
+    if (!isValidSlug(slug)) return null;
+    const card = source.querySelector<HTMLElement>(`a[href="/tools/${slug}"]`);
+    if (!card) return null;
+    const clone = card.cloneNode(true) as HTMLElement;
+    clone.removeAttribute('data-search');
+    clone.hidden = false;
+    const title = clone.querySelector('h2');
+    if (title) {
+      const h3 = document.createElement('h3');
+      for (const attr of Array.from(title.attributes)) h3.setAttribute(attr.name, attr.value);
+      h3.append(...Array.from(title.childNodes));
+      title.replaceWith(h3);
+    }
+    return clone;
+  }
+
+  function fill(group: HTMLElement, slugs: readonly string[]) {
+    const list = group.querySelector<HTMLElement>('[data-home-list]')!;
+    const cards = slugs.map(cloneCard).filter((card): card is HTMLElement => card !== null);
+    list.replaceChildren(...cards);
+    group.hidden = cards.length === 0;
+  }
+
+  function render() {
+    const favorites = getFavorites();
+    const favoriteSet = new Set(favorites);
+    fill(groups.favorites, favorites);
+    fill(
+      groups.recent,
+      getRecent().filter((slug) => !favoriteSet.has(slug))
+    );
+  }
+
+  clearButton.addEventListener('click', () => {
+    if (!clearRecent()) return;
+    // 押したボタンが消えるので、フォーカスを検索欄へ移す
+    document.getElementById('tool-search')?.focus();
+  });
+  render();
+  window.addEventListener(TOOL_PREFS_CHANGE_EVENT, render);
+  window.addEventListener('storage', render);
+  // ツールを開いてから戻ったとき（bfcache から戻ったとき）は読み込み時の描画が古いので描き直す
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted) render();
   });
 </script>

@@ -5,6 +5,7 @@ import ToolIcon from '@/components/ui/ToolIcon.astro';
 import PageContainer from '@/components/ui/PageContainer.astro';
 import CategoryBadge from '@/components/ui/CategoryBadge.astro';
 import RelatedTools from '@/components/ui/RelatedTools.astro';
+import FavoriteButton from '@/components/ui/FavoriteButton.astro';
 import { categoryLabel } from '@/data/tools';
 import type { Tool } from '@/data/tools';
 
@@ -44,7 +45,7 @@ const jsonLd = {
     </div>
 
     <!-- メインコンテンツ -->
-    <main class="min-w-0 flex-1" id="main-content">
+    <main class="min-w-0 flex-1" id="main-content" data-tool-slug={tool.slug}>
       <!-- パンくずリスト -->
       <nav aria-label="パンくずリスト" class="mb-6 flex items-center gap-1.5 caption text-muted">
         <a href="/" class="text-link hit-area">ホーム</a>
@@ -69,6 +70,7 @@ const jsonLd = {
           label={categoryLabel[tool.category]}
           class="hidden sm:inline-block shrink-0 py-1"
         />
+        <FavoriteButton slug={tool.slug} />
       </div>
 
       <!-- ツール本体 -->
@@ -79,3 +81,17 @@ const jsonLd = {
     </main>
   </PageContainer>
 </BaseLayout>
+
+<script>
+  // 開いたツールを「最近使ったツール」に記録する（slug だけ。docs/decisions.md [211]）
+  import { recordRecent } from '@/utils/toolPrefs';
+
+  const slug = document.querySelector<HTMLElement>('[data-tool-slug]')?.dataset.toolSlug;
+  if (slug) {
+    recordRecent(slug);
+    // 戻る・進むで bfcache から戻ったときも、開いたツールとして先頭に置き直す
+    window.addEventListener('pageshow', (event) => {
+      if (event.persisted) recordRecent(slug);
+    });
+  }
+</script>
