@@ -269,7 +269,8 @@ test.describe('UUID v7 生成（production CSP 適用）', () => {
       await expect(input).toHaveAttribute('aria-invalid', 'true');
 
       await input.fill('017f22e2-79b0-7cc3-98c4-dc0c0c07398g');
-      await expect(page.getByRole('alert')).toContainText('使えない文字が含まれています: g');
+      await expect(page.getByRole('alert')).toContainText('使えない文字が含まれています');
+      await expect(page.getByText('使えない文字: g', { exact: true })).toBeVisible();
 
       await input.fill('01ARZ3NDEKTSV4RRFFQ69G5FAV');
       await expect(page.getByRole('alert')).toHaveText(

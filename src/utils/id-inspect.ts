@@ -18,7 +18,7 @@ export interface InspectError {
   ok: false;
   /** 入力中に文言が変わらないよう固定の文言にする（role="alert" の再読み上げを抑える） */
   error: string;
-  /** 入力ごとに変わる補足（文字数など）。エラーではなくヒント欄に出す */
+  /** 入力ごとに変わる補足（文字数・使えない文字など）。エラーではなくヒント欄に出す */
   detail?: string;
 }
 
@@ -81,11 +81,19 @@ function toIso(unixMs: number): string {
   return new Date(unixMs).toISOString();
 }
 
+/** 見えない文字（制御文字・書式文字・空白類）は U+XXXX で示す */
+function displayChar(ch: string): string {
+  if (/[\p{Cc}\p{Cf}\p{Z}]/u.test(ch)) {
+    return `U+${ch.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}`;
+  }
+  return ch;
+}
+
 /** 重複を除いた不正文字を「A, B」の形で返す */
 function listInvalidChars(input: string, isValid: (ch: string) => boolean): string {
   const seen = new Set<string>();
   for (const ch of input) {
-    if (!isValid(ch)) seen.add(ch === ' ' ? '空白' : ch);
+    if (!isValid(ch)) seen.add(displayChar(ch));
   }
   return [...seen].join(', ');
 }
@@ -110,7 +118,8 @@ export function inspectUlid(raw: string): UlidInspection | InspectError | null {
   if (invalid !== '') {
     return {
       ok: false,
-      error: `ULID に使えない文字が含まれています: ${invalid}（Crockford Base32 では I・L・O・U を使いません）`,
+      error: 'ULID に使えない文字が含まれています（Crockford Base32 では I・L・O・U を使いません）',
+      detail: `使えない文字: ${invalid}`,
     };
   }
 
@@ -118,7 +127,8 @@ export function inspectUlid(raw: string): UlidInspection | InspectError | null {
   if (CROCKFORD_BASE32.indexOf(upper[0]) > 7) {
     return {
       ok: false,
-      error: `先頭の文字が ${upper[0]} のため、ULID の最大値（7ZZZZZZZZZZZZZZZZZZZZZZZZZ）を超えています`,
+      error: 'ULID の最大値（7ZZZZZZZZZZZZZZZZZZZZZZZZZ）を超えています',
+      detail: `先頭の文字は 0〜7 です（入力は ${upper[0]}）`,
     };
   }
 
@@ -172,7 +182,8 @@ export function inspectUuid(raw: string): UuidInspection | InspectError | null {
   if (invalid !== '') {
     return {
       ok: false,
-      error: `UUID に使えない文字が含まれています: ${invalid}（0〜9 と a〜f のみ）`,
+      error: 'UUID に使えない文字が含まれています（16 進数の 0〜9・a〜f とハイフンのみ）',
+      detail: `使えない文字: ${invalid}`,
     };
   }
 

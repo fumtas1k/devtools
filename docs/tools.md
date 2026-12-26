@@ -69,7 +69,7 @@ ULID の生成は [ulidx](https://github.com/perry-mitchell/ulidx) パッケー�
 
 #### 解析
 
-「既存の ULID を解析」欄に貼った ULID を `src/utils/id-inspect.ts` の `inspectUlid` で読む。大文字に正規化し、先頭 10 文字を Crockford Base32 として 48 bit のミリ秒に戻して ISO 8601 で表示する。10 文字 × 5 bit = 50 bit のため先頭が `8` 以上だと 48 bit を超え、仕様上の最大値（`7ZZZZZZZZZZZZZZZZZZZZZZZZZ`）超過としてエラーにする。仕様が許す `I`・`L`→`1`、`O`→`0` の読み替えはせず、使えない文字としてエラーにする。
+「既存の ULID を解析」欄に貼った ULID を `src/utils/id-inspect.ts` の `inspectUlid` で読む。大文字に正規化し、先頭 10 文字を Crockford Base32 として 48 bit のミリ秒に戻して ISO 8601 で表示する。10 文字 × 5 bit = 50 bit のため先頭が `8` 以上だと 48 bit を超え、仕様上の最大値（`7ZZZZZZZZZZZZZZZZZZZZZZZZZ`）超過としてエラーにする。Crockford Base32 が定める `I`・`L`→`1`、`O`→`0` の読み替えは行わず（ulidx と同様）、使えない文字としてエラーにする。
 
 ### ハッシュ生成
 

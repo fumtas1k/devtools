@@ -42,9 +42,11 @@ describe('inspectUlid', () => {
   });
 
   it('先頭が 8 以上なら最大値超過のエラー', () => {
-    const r = inspectUlid('8ZZZZZZZZZZZZZZZZZZZZZZZZZ');
-    expect(r).toMatchObject({ ok: false });
-    expect(r && !r.ok && r.error).toContain('最大値');
+    expect(inspectUlid('8ZZZZZZZZZZZZZZZZZZZZZZZZZ')).toEqual({
+      ok: false,
+      error: 'ULID の最大値（7ZZZZZZZZZZZZZZZZZZZZZZZZZ）を超えています',
+      detail: '先頭の文字は 0〜7 です（入力は 8）',
+    });
   });
 
   it('文字数が違えば固定文言のエラーと、入力の文字数を補足に返す', () => {
@@ -53,9 +55,11 @@ describe('inspectUlid', () => {
   });
 
   it('Crockford Base32 に無い文字は重複を除いて列挙する', () => {
-    const r = inspectUlid('01ARZ3NDEKTSV4RRFFQ69G5FUU');
-    expect(r).toMatchObject({ ok: false });
-    expect(r && !r.ok && r.error).toContain('使えない文字が含まれています: U（');
+    expect(inspectUlid('01ARZ3NDEKTSV4RRFFQ69G5FUU')).toEqual({
+      ok: false,
+      error: 'ULID に使えない文字が含まれています（Crockford Base32 では I・L・O・U を使いません）',
+      detail: '使えない文字: U',
+    });
   });
 
   it('UUID を貼ったら UUID 生成ツールへ案内する', () => {
@@ -173,9 +177,16 @@ describe('inspectUuid', () => {
   });
 
   it('16 進数以外の文字を列挙する', () => {
-    const r = inspectUuid('017f22e2-79b0-7cc3-98c4-dc0c0c07398g');
-    expect(r).toMatchObject({ ok: false });
-    expect(r && !r.ok && r.error).toContain('使えない文字が含まれています: g（');
+    expect(inspectUuid('017f22e2-79b0-7cc3-98c4-dc0c0c07398g')).toEqual({
+      ok: false,
+      error: 'UUID に使えない文字が含まれています（16 進数の 0〜9・a〜f とハイフンのみ）',
+      detail: '使えない文字: g',
+    });
+  });
+
+  it('見えない文字（ゼロ幅スペース・タブ）はコードポイントで示す', () => {
+    const r = inspectUuid('017f22e2-79b0-7cc3-\u200b98c4-dc0c0c07\t398f');
+    expect(r).toMatchObject({ ok: false, detail: '使えない文字: U+200B, U+0009' });
   });
 
   it('ハイフンの位置が違えばエラー', () => {
