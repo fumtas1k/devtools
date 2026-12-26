@@ -25,3 +25,24 @@ export function createQrSvg(text: string, level: QrErrorLevel): string {
   qr.make();
   return qr.createSvgTag({ scalable: true });
 }
+
+/** PNG 書き出し時の QR コードの最小辺（CSS px。svgContentToPngBlob の Retina x2 で実ピクセルはこの 2 倍以上になる）。 */
+export const QR_PNG_MIN_SIZE = 256;
+
+/**
+ * createQrSvg の出力（viewBox のみで width/height を持たない）に、
+ * viewBox の整数倍の width/height を付ける。PNG 変換（svgContentToPngBlob）は
+ * width/height 属性を必須とするため、その前段で使う。
+ *
+ * 辺の長さを viewBox の整数倍にすると、1 モジュールが常に整数ピクセルで描かれ、
+ * セルの境界が灰色に滲まない（リーダーの二値化で読み違えにくくする）。
+ * 例: viewBox 58 → 58 × 5 = 290px（PNG は 580px）。
+ */
+export function withQrPixelSize(svg: string, minSize = QR_PNG_MIN_SIZE): string {
+  const m = svg.match(/viewBox="0 0 (\d+) (\d+)"/);
+  if (!m) throw new Error('QR コードの SVG に viewBox がありません');
+  const units = parseInt(m[1], 10);
+  const scale = Math.max(1, Math.ceil(minSize / units));
+  const size = units * scale;
+  return svg.replace(/<svg\b/, `<svg width="${size}" height="${size}"`);
+}

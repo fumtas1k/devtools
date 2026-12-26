@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { withProductionCsp } from './helpers';
+import { decodeDownloadedQrPng } from './qr-png';
 
 test.describe('QRチケット（production CSP 適用）', () => {
   test.setTimeout(30000);
@@ -131,6 +132,33 @@ test.describe('QRチケット（production CSP 適用）', () => {
       await expect(page.getByText(/生成結果（\d+件）/)).toBeVisible({ timeout: 15000 });
       await expect(page.getByText('T-00001')).toBeVisible();
       await expect(page.getByRole('button', { name: 'SVGダウンロード' }).first()).toBeVisible();
+    });
+  });
+
+  // issue #1082: 各チケットの QR を PNG でも保存でき、署名入りのチケット文字列に読み戻せる。
+  test('生成したチケットQRをPNGでダウンロードでき、チケット文字列にデコードできる（CSP 違反なし）', async ({
+    browser,
+  }) => {
+    await withProductionCsp(browser, '/tools/qr-ticket', async (page) => {
+      await page.getByRole('button', { name: '鍵ペアを新規生成' }).click();
+      await expect(page.getByText('秘密鍵（主催者が保管）')).toBeVisible({ timeout: 10000 });
+
+      await page.getByLabel('イベントID').pressSequentially('event-2099');
+      await page.getByLabel('有効期限').fill('2099-12-31T23:59');
+      await page.getByRole('button', { name: '一括生成' }).click();
+      await expect(page.getByText(/生成結果（\d+件）/)).toBeVisible({ timeout: 15000 });
+
+      const downloadPromise = page.waitForEvent('download');
+      await page.getByRole('button', { name: 'PNGダウンロード' }).first().click();
+      const download = await downloadPromise;
+      expect(download.suggestedFilename()).toBe('ticket-T-00001.png');
+      const path = await download.path();
+      expect(path, 'download path should be defined').toBeTruthy();
+
+      const result = await decodeDownloadedQrPng(page, path!);
+      expect(result.width).toBe(result.height);
+      expect(result.width).toBeGreaterThanOrEqual(512);
+      expect(result.text).toMatch(/^event-2099\|T-00001\|/);
     });
   });
 

@@ -80,6 +80,7 @@ export function QrTicketTool() {
             generatedQrs: generation.generatedQrs,
             zipping: generation.zipping,
             zipError: generation.zipError,
+            downloadError: generation.downloadError,
             onEventIdChange: generation.setEventId,
             onExpiryChange: generation.setExpiry,
             onAddTicket: generation.addTicket,
@@ -87,6 +88,7 @@ export function QrTicketTool() {
             onUpdateTicket: generation.updateTicket,
             onGenerate: generation.generate,
             onDownloadSvg: generation.downloadSvgQr,
+            onDownloadPng: generation.downloadPngQr,
             onDownloadZip: generation.downloadZipQrs,
           }}
         />

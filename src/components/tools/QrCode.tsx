@@ -1,9 +1,10 @@
 import { useState, useEffect, useRef } from 'react';
-import { createQrSvg, type QrErrorLevel } from '@/utils/qrcode';
+import { createQrSvg, withQrPixelSize, type QrErrorLevel } from '@/utils/qrcode';
 import { InputField } from '@/components/ui/InputField';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';
-import { DownloadButton } from '@/components/ui/DownloadButton';
-import { downloadSvgElement } from '@/utils/download';
+import { DownloadButtonGroup } from '@/components/ui/DownloadButtonGroup';
+import { downloadSvgElement, downloadPngFromSvgContent } from '@/utils/download';
+import { getErrorMessage } from '@/utils/errors';
 import { ToggleGroup } from '@/components/ui/ToggleGroup';
 
 const ERROR_LEVELS: { value: QrErrorLevel; label: string; desc: string }[] = [
@@ -44,11 +45,17 @@ export function QrCodeGenerator() {
   const [errorLevel, setErrorLevel] = useState<QrErrorLevel>('M');
   const [svgHtml, setSvgHtml] = useState<string | null>(null);
   const [error, setError] = useState('');
+  const [downloadError, setDownloadError] = useState('');
   // sr-only live region 用の announcement テキスト。
   // 視覚プレビュー側 (svgHtml) は即時更新するが、announcement は 300ms debounce 後に
   // 1 度だけ更新することで SR の「QRコード QRコード ...」連呼を防ぐ (issue #435)。
   const [announcement, setAnnouncement] = useState('');
   const containerRef = useRef<HTMLDivElement>(null);
+
+  // 入力や誤り訂正レベルが変われば前回のダウンロードエラーは無関係になるので消す。
+  useEffect(() => {
+    setDownloadError('');
+  }, [svgHtml]);
 
   useEffect(() => {
     if (!text.trim()) {
@@ -79,11 +86,29 @@ export function QrCodeGenerator() {
     return () => clearTimeout(t);
   }, [svgHtml]);
 
-  const handleDownload = () => {
+  const handleDownloadSvg = () => {
     if (!containerRef.current) return;
     const svgEl = containerRef.current.querySelector('svg');
     if (!svgEl) return;
-    downloadSvgElement(svgEl, 'qrcode.svg');
+    setDownloadError('');
+    try {
+      downloadSvgElement(svgEl, 'qrcode.svg');
+    } catch (e) {
+      setDownloadError(getErrorMessage(e, 'SVG ダウンロードに失敗しました'));
+    }
+  };
+
+  // プレビューの描画サイズ（200px）ではなく viewBox の整数倍で書き出し、
+  // モジュール境界を滲ませない（withQrPixelSize のコメント参照）。
+  // 変換失敗は reject されるので ErrorMessage で通知する（JanCode / Gs1Databar と同じ pattern）。
+  const handleDownloadPng = async () => {
+    if (!svgHtml) return;
+    setDownloadError('');
+    try {
+      await downloadPngFromSvgContent(withQrPixelSize(svgHtml), 'qrcode.png');
+    } catch (e) {
+      setDownloadError(getErrorMessage(e, 'PNG ダウンロードに失敗しました'));
+    }
   };
 
   return (
@@ -133,11 +158,10 @@ export function QrCodeGenerator() {
       {/* QRコード表示 (視覚プレビューは即時更新、live region は持たない) */}
       {svgHtml && (
         <div className="rounded-lg border border-default overflow-hidden">
-          <div className="flex items-center justify-between gap-2 px-4 py-3 bg-subtle border-b border-default">
+          <div className="px-4 py-3 bg-subtle border-b border-default">
             <span className="body-emphasis text-default">プレビュー</span>
-            <DownloadButton onClick={handleDownload} label="SVGダウンロード" variant="secondary" />
           </div>
-          <div className="flex justify-center p-8 bg-default">
+          <div className="flex flex-col items-center gap-6 p-8 bg-default">
             <div
               ref={containerRef}
               data-testid="qr-code-container"
@@ -146,8 +170,16 @@ export function QrCodeGenerator() {
               // XML エスケープする。この境界は QR SVG の回帰テストで検証する。
               dangerouslySetInnerHTML={{ __html: svgHtml }}
             />
+            <DownloadButtonGroup
+              onDownloadSvg={handleDownloadSvg}
+              onDownloadPng={handleDownloadPng}
+            />
           </div>
         </div>
+      )}
+
+      {downloadError && (
+        <ErrorMessage message={`ダウンロードエラー: ${downloadError}`} variant="block" />
       )}
     </div>
   );
