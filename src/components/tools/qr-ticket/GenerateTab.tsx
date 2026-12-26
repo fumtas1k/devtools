@@ -5,6 +5,7 @@ import { CopyButton } from '@/components/ui/CopyButton';
 import { InputField } from '@/components/ui/InputField';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';
 import { DownloadButton } from '@/components/ui/DownloadButton';
+import { DownloadButtonGroup } from '@/components/ui/DownloadButtonGroup';
 import { Section } from '@/components/ui/Section';
 import { BareInput } from '@/components/ui/BareInput';
 import { ActionButton } from '@/components/ui/ActionButton';
@@ -41,6 +42,7 @@ export interface GenerationSectionProps {
   generatedQrs: GeneratedQr[];
   zipping: boolean;
   zipError: string;
+  downloadError: string;
   onEventIdChange: (v: string) => void;
   onExpiryChange: (v: string) => void;
   onAddTicket: () => void;
@@ -48,6 +50,7 @@ export interface GenerationSectionProps {
   onUpdateTicket: (i: number, field: keyof TicketRow, value: string) => void;
   onGenerate: () => void;
   onDownloadSvg: (qr: GeneratedQr) => void;
+  onDownloadPng: (qr: GeneratedQr) => void;
   onDownloadZip: () => void;
 }
 
@@ -80,6 +83,7 @@ export function GenerateTab({ keyPair, generation }: GenerateTabProps) {
     generatedQrs,
     zipping,
     zipError,
+    downloadError,
     onEventIdChange,
     onExpiryChange,
     onAddTicket,
@@ -87,6 +91,7 @@ export function GenerateTab({ keyPair, generation }: GenerateTabProps) {
     onUpdateTicket,
     onGenerate,
     onDownloadSvg,
+    onDownloadPng,
     onDownloadZip,
   } = generation;
 
@@ -328,10 +333,19 @@ export function GenerateTab({ keyPair, generation }: GenerateTabProps) {
                 <ErrorMessage message={zipError} />
               </div>
             )}
+            {downloadError && (
+              <div className="mb-4">
+                <ErrorMessage message={`ダウンロードエラー: ${downloadError}`} />
+              </div>
+            )}
             <div className="gap-4 qr-result-grid">
               {generatedQrs.map((qr) => (
+                // 各カードのダウンロードボタンは名前が同じなので、どのチケットのものかを
+                // グループ名で支援技術に伝える。
                 <div
                   key={qr._key}
+                  role="group"
+                  aria-label={`チケット ${qr.ticket.t}`}
                   className="flex flex-col items-center gap-2 rounded-lg p-3 border border-default bg-surface"
                 >
                   <div
@@ -344,10 +358,9 @@ export function GenerateTab({ keyPair, generation }: GenerateTabProps) {
                   <span className="caption font-mono font-bold text-default">{qr.ticket.t}</span>
                   {qr.ticket.n && <span className="caption text-muted">{qr.ticket.n}</span>}
                   {qr.ticket.p && <span className="caption badge-category">{qr.ticket.p}</span>}
-                  <DownloadButton
-                    onClick={() => onDownloadSvg(qr)}
-                    label="SVGダウンロード"
-                    variant="secondary"
+                  <DownloadButtonGroup
+                    onDownloadSvg={() => onDownloadSvg(qr)}
+                    onDownloadPng={() => onDownloadPng(qr)}
                   />
                 </div>
               ))}

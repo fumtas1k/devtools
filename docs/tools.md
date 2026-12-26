@@ -223,6 +223,8 @@ Header・Payload の JSON をパースし（JSON オブジェクトのみ受け�
 
 出力は SVG。アクセシビリティのため `role="img"` と `<title>QRコード: …</title>` を SVG 先頭に注入する（`aria-label` は付けない。付けると ARIA の名前計算で `<title>` が除外され URL 等の本文が読まれなくなるため）。`<title>` に入れる本文は `escapeXml` で実体参照化し、XSS の二次防衛線も兼ねる。
 
+SVG と PNG でダウンロードできる。PNG は `withQrPixelSize` で viewBox の整数倍（最小 256px）の width/height を付けてから `svgContentToPngBlob`（白背景・Retina x2）で変換する。プレビューの表示サイズ（200px）から変換すると 1 モジュールが端数ピクセルになり、セル境界が灰色に滲むため。
+
 入力欄は `field-sizing: content` 対応ブラウザでは内容に合わせて 3 行から最大 20rem まで伸縮し、上限以降は欄内をスクロールする。未対応ブラウザでは従来どおり 3 行の固定高でスクロールできる。いずれも手動リサイズ可能で、Chromium では手動操作後は指定した高さが維持され、自動伸縮は止まる。
 
 #### 準拠仕様・RFC
@@ -294,7 +296,7 @@ ECDSA 署名付きチケットを生成し、公開鍵でオフライン検証�
 
 1. **鍵ペア生成**: `crypto.subtle.generateKey` で ECDSA P-256 の鍵ペアを生成し、JWK 形式でエクスポートする。既存の秘密鍵 JWK（`d` フィールドを含む）をインポートして再利用することもできる。
 2. **署名**: チケットデータをパイプ区切り文字列 `eventId|ticketId|timestamp|name|category` にシリアライズし、これを署名対象として `crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' })` で署名する。署名（P-256 で 64 バイト）は Base64URL（パディングなし 86 文字）にエンコードする。
-3. **QR 文字列**: `payload|signature` の形式で連結し、`qrcode-generator`（誤り訂正レベル M）で SVG を生成する。
+3. **QR 文字列**: `payload|signature` の形式で連結し、`qrcode-generator`（誤り訂正レベル M）で SVG を生成する。各 QR は SVG と PNG で個別にダウンロードできる（PNG の作り方は QRコード生成と同じ `withQrPixelSize` → `svgContentToPngBlob`）。一括 ZIP は SVG のみ。
 4. **検証**: 読み取った文字列を `lastIndexOf('|')` で payload と signature に分離する（signature は Base64URL のため文字集合に `|` を含まず境界が一意に定まる）。同じ payload 文字列を再構築して `crypto.subtle.verify` で署名を照合し、さらに `timestamp` を現在時刻と比較して有効期限切れを判定する。公開鍵 JWK さえあればサーバー無しで検証できる。
 
 #### 準拠仕様・RFC
