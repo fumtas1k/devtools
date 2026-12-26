@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { applyProductionCsp, waitForReactHydration, withProductionCsp } from './helpers';
+import { decodeDownloadedQrPng } from './qr-png';
 
 test.describe('QRコード生成（production CSP 適用）', () => {
   test('テキスト入力でQRコードが生成される（CSP 違反なし）', async ({ browser }) => {
@@ -61,9 +62,90 @@ test.describe('QRコード生成（production CSP 適用）', () => {
   test('ダウンロードボタンが存在する（CSP 違反なし）', async ({ browser }) => {
     await withProductionCsp(browser, '/tools/qr-code', async (page) => {
       await page.getByLabel('テキスト / URL').fill('https://example.com');
-      const downloadButton = page.getByRole('button', { name: 'SVGダウンロード' });
-      await expect(downloadButton).toBeVisible();
-      await expect(downloadButton).toBeEnabled();
+      for (const name of ['SVGダウンロード', 'PNGダウンロード']) {
+        const downloadButton = page.getByRole('button', { name });
+        await expect(downloadButton).toBeVisible();
+        await expect(downloadButton).toBeEnabled();
+      }
+    });
+  });
+
+  // issue #1082: PNG 保存。表示サイズ (200px) ではなく viewBox の整数倍で書き出した
+  // PNG が、白背景の正方形で、元のテキストに読み戻せることを実ダウンロード経路で確かめる。
+  test('PNGダウンロードの画像が元のテキストにデコードできる（CSP 違反なし）', async ({
+    browser,
+  }) => {
+    await withProductionCsp(browser, '/tools/qr-code', async (page) => {
+      await page.getByLabel('テキスト / URL').fill('https://example.com/日本語');
+      await expect(page.getByTestId('qr-code-container').locator('svg')).toBeVisible();
+
+      const downloadPromise = page.waitForEvent('download');
+      await page.getByRole('button', { name: 'PNGダウンロード' }).click();
+      const download = await downloadPromise;
+      expect(download.suggestedFilename()).toBe('qrcode.png');
+      const path = await download.path();
+      expect(path, 'download path should be defined').toBeTruthy();
+
+      const result = await decodeDownloadedQrPng(page, path!);
+      expect(result.width).toBe(result.height);
+      // Retina x2 で最小辺 256px の 2 倍以上。プレビュー表示 (200px) 由来なら 400px になる。
+      expect(result.width).toBeGreaterThanOrEqual(512);
+      expect(result.text).toBe('https://example.com/日本語');
+    });
+  });
+
+  // 表示用 SVG の <title> には入力全文が入る。XML で使えない制御文字 (ESC) が途中にあっても、
+  // PNG は title の無い素の SVG から作るので保存できる（title 入りから作ると読み込み失敗になる）。
+  test('途中に制御文字を含む入力でもPNGを保存できる（CSP 違反なし）', async ({ browser }) => {
+    await withProductionCsp(browser, '/tools/qr-code', async (page) => {
+      await page.getByLabel('テキスト / URL').fill('ab\u001bcd');
+      await expect(page.getByTestId('qr-code-container').locator('svg')).toBeVisible();
+
+      const downloadPromise = page.waitForEvent('download');
+      await page.getByRole('button', { name: 'PNGダウンロード' }).click();
+      const path = await (await downloadPromise).path();
+      expect(path, 'download path should be defined').toBeTruthy();
+      expect((await decodeDownloadedQrPng(page, path!)).text).toBe('ab\u001bcd');
+      await expect(page.getByRole('alert').filter({ hasText: 'ダウンロードエラー' })).toHaveCount(
+        0
+      );
+    });
+  });
+
+  // PNG 変換失敗 (Image onerror) が握りつぶされず role="alert" で通知される陽性対照。
+  // JanCode の JAN-13 と同じ手順。
+  test('PNGダウンロード失敗時に role="alert" でエラー表示される（CSP 違反なし）', async ({
+    browser,
+  }) => {
+    await withProductionCsp(browser, '/tools/qr-code', async (page) => {
+      await page.getByLabel('テキスト / URL').fill('https://example.com');
+      await expect(page.getByTestId('qr-code-container')).toBeVisible();
+
+      await page.evaluate(() => {
+        class FailingImage {
+          onload: (() => void) | null = null;
+          onerror: (() => void) | null = null;
+          private _src = '';
+          get src() {
+            return this._src;
+          }
+          set src(v: string) {
+            this._src = v;
+            queueMicrotask(() => this.onerror?.());
+          }
+        }
+        (window as unknown as { Image: unknown }).Image = FailingImage;
+      });
+
+      await page.getByRole('button', { name: 'PNGダウンロード' }).click();
+
+      const alert = page.getByRole('alert').filter({ hasText: /SVG 読み込み失敗/ });
+      await expect(alert).toBeVisible();
+      await expect(alert).toContainText('ダウンロードエラー');
+
+      // 入力を変えると古いエラーは消える
+      await page.getByLabel('テキスト / URL').fill('https://example.org');
+      await expect(alert).not.toBeVisible();
     });
   });
 

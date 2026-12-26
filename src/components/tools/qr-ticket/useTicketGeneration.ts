@@ -8,7 +8,9 @@ import {
   MAX_QR_BYTE_SIZE,
   type TicketPayload,
 } from '@/utils/qr-ticket';
-import { downloadSvg } from '@/utils/download';
+import { downloadSvg, downloadPngFromSvgContent } from '@/utils/download';
+import { withQrPixelSize } from '@/utils/qrcode';
+import { getErrorMessage } from '@/utils/errors';
 import { downloadZip } from '@/utils/zip';
 import { sanitizeFilename, isSafeTicketId } from '@/utils/filename';
 import { MAX_TICKETS } from './constants';
@@ -27,6 +29,8 @@ export interface UseTicketGenerationReturn {
   generatedQrs: GeneratedQr[];
   zipping: boolean;
   zipError: string;
+  /** 個別ダウンロード（SVG / PNG）の失敗メッセージ。成功時・再生成時は空文字。 */
+  downloadError: string;
   setEventId: (v: string) => void;
   setExpiry: (v: string) => void;
   addTicket: () => void;
@@ -34,6 +38,7 @@ export interface UseTicketGenerationReturn {
   updateTicket: (index: number, field: keyof TicketRow, value: string) => void;
   generate: () => Promise<void>;
   downloadSvgQr: (qr: GeneratedQr) => void;
+  downloadPngQr: (qr: GeneratedQr) => Promise<void>;
   downloadZipQrs: () => Promise<void>;
 }
 
@@ -54,6 +59,9 @@ export function useTicketGeneration({
   const [generatedQrs, setGeneratedQrs] = useState<GeneratedQr[]>([]);
   const [zipping, setZipping] = useState(false);
   const [zipError, setZipError] = useState('');
+  const [downloadError, setDownloadError] = useState('');
+  // 生成結果の世代。PNG 変換を待つ間に再生成されたら、古い変換の失敗は表示しない。
+  const generationRef = useRef(0);
 
   const addTicket = useCallback(() => {
     if (tickets.length >= MAX_TICKETS) return;
@@ -175,6 +183,8 @@ export function useTicketGeneration({
         results.push({ _key: row._key, ticket: signed, svg, qrString });
       }
       setGeneratedQrs(results);
+      generationRef.current += 1;
+      setDownloadError('');
     } catch {
       setGenerateError('QRコードの生成中にエラーが発生しました');
     } finally {
@@ -183,8 +193,27 @@ export function useTicketGeneration({
   }, [cryptoKeyPair, eventId, expiry, tickets]);
 
   const downloadSvgQr = useCallback((qr: GeneratedQr) => {
+    setDownloadError('');
     const safeName = sanitizeFilename(`ticket-${qr.ticket.t}.svg`, ['svg']);
-    downloadSvg(qr.svg.replace('<svg ', '<svg width="160" height="160" '), safeName);
+    try {
+      downloadSvg(qr.svg.replace('<svg ', '<svg width="160" height="160" '), safeName);
+    } catch (e) {
+      setDownloadError(getErrorMessage(e, 'SVG ダウンロードに失敗しました'));
+    }
+  }, []);
+
+  // PNG は表示サイズ（160px）ではなく viewBox の整数倍で書き出し、モジュール境界を滲ませない。
+  // 変換失敗は reject されるので downloadError で通知する（QrCode / JanCode と同じ pattern）。
+  const downloadPngQr = useCallback(async (qr: GeneratedQr) => {
+    setDownloadError('');
+    const safeName = sanitizeFilename(`ticket-${qr.ticket.t}.png`, ['png']);
+    const generation = generationRef.current;
+    try {
+      await downloadPngFromSvgContent(withQrPixelSize(qr.svg), safeName);
+    } catch (e) {
+      if (generation !== generationRef.current) return;
+      setDownloadError(getErrorMessage(e, 'PNG ダウンロードに失敗しました'));
+    }
   }, []);
 
   const downloadZipQrs = useCallback(async () => {
@@ -215,6 +244,7 @@ export function useTicketGeneration({
       generatedQrs,
       zipping,
       zipError,
+      downloadError,
       setEventId,
       setExpiry,
       addTicket,
@@ -222,6 +252,7 @@ export function useTicketGeneration({
       updateTicket,
       generate,
       downloadSvgQr,
+      downloadPngQr,
       downloadZipQrs,
     }),
     [
@@ -233,6 +264,7 @@ export function useTicketGeneration({
       generatedQrs,
       zipping,
       zipError,
+      downloadError,
       setEventId,
       setExpiry,
       addTicket,
@@ -240,6 +272,7 @@ export function useTicketGeneration({
       updateTicket,
       generate,
       downloadSvgQr,
+      downloadPngQr,
       downloadZipQrs,
     ]
   );
