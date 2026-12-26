@@ -166,9 +166,9 @@ export function ContrastMatrixTool() {
       ) : (
         // 狭い画面では横にスクロールする。表の中に操作できる要素がないため、キーボードで
         // スクロールできるよう領域自体をフォーカス可能にする（WCAG 2.1.1、axe の
-        // scrollable-region-focusable。#1091）
+        // scrollable-region-focusable。#1091）。親の外にはみ出さないよう focus-inset で内側に描く
         <div
-          className="overflow-x-auto"
+          className="overflow-x-auto focus-inset"
           role="region"
           aria-label="コントラスト比マトリクス"
           tabIndex={0}

@@ -23,6 +23,9 @@ test.describe('コントラスト比マトリクス', () => {
         expect(await region.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
         await region.focus();
         await expect(region).toBeFocused();
+        // DADS のフォーカスリング（focus-inset で内側に描く outline）が出る
+        await expect(region).toHaveCSS('outline-style', 'solid');
+        await expect(region).toHaveCSS('outline-offset', '-4px');
         await page.keyboard.press('ArrowRight');
         await expect.poll(() => region.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
       },
