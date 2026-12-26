@@ -460,7 +460,9 @@ JWT を `.` で 3 分割し、Header・Payload を base64url デコードして 
 
 ### WebAuthn レスポンス解析
 
-登録・認証レスポンスの JSON をブラウザ内で読み取り、`clientDataJSON` の type と origin を表示する。登録時は CBOR の `attestationObject` に含まれる `authData`、認証時は `authenticatorData` から、UP（ユーザーの存在確認）、UV（ユーザー検証）、BE（バックアップ可能）、BS（バックアップ済み）と署名カウンターを取り出す。
+登録・認証レスポンスの JSON をブラウザ内で読み取り、`clientDataJSON` の type・origin・challenge（base64url のまま）を表示する。登録時は CBOR の `attestationObject` に含まれる `fmt` と `authData`、認証時は `authenticatorData` から、UP（ユーザーの存在確認）、UV（ユーザー検証）、BE（バックアップ可能）、BS（バックアップ済み）と署名カウンターを取り出す。
+
+AT フラグがあれば `attestedCredentialData` を読み、AAGUID（UUID 表記）、credential ID（base64url）、公開鍵の COSE_Key の `kty`・`alg`・`crv` を表示する。`alg` は IANA COSE Algorithms のうち WebAuthn でよく使う番号（ES256 / EdDSA / RS256 など）を名前に置き換え、それ以外は番号だけを示す。鍵の値そのものは読まず、鍵として妥当かも確かめない。認証時の `authenticatorData` は credential ID を含まないため、レスポンス JSON 最上位の `id` を参考として表示する。結果は 1 行 1 項目のテキストでコピーできる。
 
 任意の想定 RP ID を指定すると、SHA-256 ハッシュをレスポンスの `rpIdHash` と比較する。origin は WebAuthn を呼び出したページのオリジン、RP ID は資格情報を紐づけるドメインで、同一の値とは限らない。
 

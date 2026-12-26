@@ -2,6 +2,8 @@
 export interface ClientDataSummary {
   type: 'webauthn.create' | 'webauthn.get';
   origin: string;
+  /** サーバーが発行した challenge（base64url のまま）。文字列でなければ含めない。 */
+  challenge?: string;
 }
 
 export const MAX_RESPONSE_CHARS = 262_144;
@@ -62,5 +64,7 @@ export function decodeClientData(input: string): ClientDataSummary {
   ) {
     throw new Error('clientDataJSON の type または origin が不正です。');
   }
-  return { type: clientData.type, origin: clientData.origin };
+  const summary: ClientDataSummary = { type: clientData.type, origin: clientData.origin };
+  if (typeof clientData.challenge === 'string') summary.challenge = clientData.challenge;
+  return summary;
 }
