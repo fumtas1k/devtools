@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActionButton } from '@/components/ui/ActionButton';
 import { ClearButton } from '@/components/ui/ClearButton';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';
@@ -33,7 +33,7 @@ const LENGTH_GUIDE = (['MD5', 'SHA-1', 'SHA-256', 'SHA-384', 'SHA-512'] as const
   .map((algorithm) => `${algorithm}は${HASH_HEX_LENGTHS[algorithm]}桁`)
   .join('、');
 
-function VerdictBox({ verdict }: { verdict: NonNullable<Verdict> }) {
+function VerdictBox({ verdict, mode }: { verdict: NonNullable<Verdict>; mode: Mode }) {
   const legacy = (LEGACY_HASH_ALGORITHMS as readonly HashAlgorithm[]).includes(verdict.algorithm);
   return (
     <div className={cx('rounded-lg border p-4', verdict.matched ? 'alert-success' : 'alert-error')}>
@@ -49,7 +49,11 @@ function VerdictBox({ verdict }: { verdict: NonNullable<Verdict> }) {
           : `${verdict.algorithm}の計算結果と一致しません。`}
       </p>
       {!verdict.matched && (
-        <p className="caption mt-1">入力やファイルが配布元のものと同じか確かめてください。</p>
+        <p className="caption mt-1">
+          {mode === 'text'
+            ? '入力が配布元のものと同じか確かめてください。テキストは末尾の改行や空白の有無でも値が変わります。'
+            : 'ファイルが配布元のものと同じか確かめてください。'}
+        </p>
       )}
       {verdict.matched && legacy && (
         <p className="caption mt-1">
@@ -126,6 +130,9 @@ export function HashCalculator() {
   const [text, setText] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [expectedInput, setExpectedInput] = useState('');
+  // 手入力の途中（32桁でMD5、40桁でSHA-1とみなされる時点）で判定を出して読み上げないよう、
+  // 入力が止まってから照合する。
+  const [settledInput, setSettledInput] = useState('');
   const [result, setResult] = useState<HashResults | null>(null);
   const [error, setError] = useState('');
   const [running, setRunning] = useState(false);
@@ -143,7 +150,12 @@ export function HashCalculator() {
     setFile(null);
   }
 
-  const expected = parseExpectedHash(expectedInput);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettledInput(expectedInput), 400);
+    return () => clearTimeout(timer);
+  }, [expectedInput]);
+
+  const expected = parseExpectedHash(settledInput);
   const verdict: Verdict =
     result && expected.kind === 'ok'
       ? { algorithm: expected.algorithm, matched: result[expected.algorithm] === expected.hex }
@@ -245,7 +257,7 @@ export function HashCalculator() {
           hint="配布元が公開している値を貼り付けると、桁数から方式を判断して照合します。大文字・小文字と空白は無視します。"
         />
         <div role="status" aria-atomic="true">
-          {verdict && <VerdictBox verdict={verdict} />}
+          {verdict && <VerdictBox verdict={verdict} mode={mode} />}
         </div>
         {!verdict && <ExpectedGuide expected={expected} />}
       </div>
@@ -264,6 +276,7 @@ export function HashCalculator() {
           onClick={() => {
             clear();
             setExpectedInput('');
+            setSettledInput('');
           }}
         />
       </div>

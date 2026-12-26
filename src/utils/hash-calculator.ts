@@ -81,14 +81,27 @@ export type ExpectedHash =
   | { kind: 'unknown-length'; length: number }
   | { kind: 'ok'; algorithm: HashAlgorithm; hex: string };
 
+const HEX = /^[0-9a-f]+$/;
+
 /**
- * 期待するハッシュ値を照合用に整える。空白（前後・途中・改行）と大文字・小文字の違いは無視し、
- * 桁数から方式を判定する。
+ * 期待するハッシュ値を照合用に整える。全角英数字は半角にそろえ、空白（前後・途中・改行・
+ * ゼロ幅）と大文字・小文字の違いは無視し、桁数から方式を判定する。
+ * `sha256sum` の出力（`<値>  <ファイル名>`）のように先頭が値で後ろに名前が続く1行は、先頭の値だけを使う。
  */
 export function parseExpectedHash(input: string): ExpectedHash {
-  const hex = input.replace(/\s/g, '').toLowerCase();
+  const normalized = input
+    .normalize('NFKC')
+    .replace(/[\u200b-\u200d\u2060\ufeff]/g, '')
+    .toLowerCase();
+  let hex = normalized.replace(/\s/g, '');
   if (hex === '') return { kind: 'empty' };
-  if (!/^[0-9a-f]+$/.test(hex)) return { kind: 'invalid' };
+  if (!HEX.test(hex)) {
+    const head = /^\s*([0-9a-f]+)\s+\*?\S/.exec(normalized)?.[1];
+    if (!head || !HASH_ALGORITHMS.some((name) => HASH_HEX_LENGTHS[name] === head.length)) {
+      return { kind: 'invalid' };
+    }
+    hex = head;
+  }
   const algorithm = HASH_ALGORITHMS.find((name) => HASH_HEX_LENGTHS[name] === hex.length);
   return algorithm
     ? { kind: 'ok', algorithm, hex }

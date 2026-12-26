@@ -83,7 +83,23 @@ describe('期待するハッシュ値の解釈', () => {
     expect(parseExpectedHash(' \n ')).toEqual({ kind: 'empty' });
   });
 
-  it.each([`${sha256}  file.iso`, `sha256:${sha256}`, `0x${sha256}`, 'ｇ'.repeat(64)])(
+  it.each([`${sha256}  file.iso`, `${sha256} *file.iso\n`, ` ${sha256}\tfile name.iso`])(
+    'sha256sum 形式の1行は先頭の値だけを使う (%j)',
+    (input) => {
+      expect(parseExpectedHash(input)).toEqual({ kind: 'ok', algorithm: 'SHA-256', hex: sha256 });
+    }
+  );
+
+  it('全角の英数字とゼロ幅スペースを含んでも照合できる', () => {
+    const wide = sha256.replace(/[0-9a-f]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0xfee0));
+    expect(parseExpectedHash(`${wide.slice(0, 8)}\u200b${wide.slice(8)}`)).toEqual({
+      kind: 'ok',
+      algorithm: 'SHA-256',
+      hex: sha256,
+    });
+  });
+
+  it.each([`sha256:${sha256}`, `0x${sha256}`, 'g'.repeat(64), `${sha256.slice(0, 50)}  file.iso`])(
     '16進数以外の文字を含むと不正とする (%s)',
     (input) => {
       expect(parseExpectedHash(input)).toEqual({ kind: 'invalid' });
