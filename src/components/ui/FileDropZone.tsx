@@ -1,4 +1,4 @@
-import { useState, type DragEvent, type ReactNode } from 'react';
+import { useId, useState, type DragEvent, type ReactNode } from 'react';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';
 import { FileInputButton } from '@/components/ui/FileInputButton';
 import { hasFiles } from '@/hooks/useTextFileInput';
@@ -40,6 +40,9 @@ export function FileDropZone({
 }: Props) {
   const [isDragOver, setIsDragOver] = useState(false);
   const [dropError, setDropError] = useState('');
+  const id = useId();
+  const descriptionId = `${id}-description`;
+  const hintId = `${id}-hint`;
 
   const takeFile = (file: File) => {
     setDropError('');
@@ -80,11 +83,14 @@ export function FileDropZone({
         isDragOver && 'is-drag-over'
       )}
     >
-      <p className="text-muted">{description}</p>
+      <p id={descriptionId} className="text-muted">
+        {description}
+      </p>
       <FileInputButton
         accept={accept}
         disabled={disabled}
         id={inputId}
+        describedBy={hint ? `${descriptionId} ${hintId}` : descriptionId}
         onChange={(e) => {
           const file = e.currentTarget.files?.[0];
           // 同じファイルを続けて選んでも change が発火するよう空にする
@@ -94,7 +100,11 @@ export function FileDropZone({
       >
         ファイルを選択
       </FileInputButton>
-      {hint && <p className="caption text-muted">{hint}</p>}
+      {hint && (
+        <p id={hintId} className="caption text-muted">
+          {hint}
+        </p>
+      )}
       {dropError && <ErrorMessage message={dropError} />}
       {children}
     </div>

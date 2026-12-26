@@ -82,6 +82,7 @@ export function McpConfigInspector() {
           edit(SAMPLE);
         }}
         error={error || (result?.ok === false ? result.error : undefined)}
+        stackHeaderOnMobile
         headerRight={<OpenFileButton accept=".json,application/json" onChange={readFile} />}
         hint="mcpServers形式のJSONのみ対応。JSONC、YAML、TOML、VS Code形式や拡張設定は対象外です。最大256 KiB。"
       />

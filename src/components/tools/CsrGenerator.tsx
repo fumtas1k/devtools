@@ -385,7 +385,7 @@ export function CsrGenerator() {
             }
             stackHeaderOnMobile
             headerRight={
-              <>
+              <div className="flex flex-wrap justify-end gap-x-3 gap-y-2">
                 {(parseInput || parseResult) && (
                   <ClearButton
                     onClick={() => void handleParse('')}
@@ -393,7 +393,7 @@ export function CsrGenerator() {
                   />
                 )}
                 <OpenFileButton accept=".csr,.pem,.der" onChange={handleFile} />
-              </>
+              </div>
             }
             hint="対応形式: PEM（CERTIFICATE REQUEST）/ DER の Base64。ファイルは .csr / .pem / .der を開けます"
             multiline

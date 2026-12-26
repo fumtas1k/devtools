@@ -83,3 +83,13 @@ describe('FileDropZone', () => {
     expect(onFile).not.toHaveBeenCalled();
   });
 });
+
+describe('FileDropZone の読み上げ', () => {
+  it('説明とヒントを input の aria-describedby に結び付ける', () => {
+    render(<FileDropZone description={DESCRIPTION} hint="10 MB まで" onFile={() => {}} />);
+    const input = screen.getByLabelText('ファイルを選択');
+    const ids = (input.getAttribute('aria-describedby') ?? '').split(' ');
+    const texts = ids.map((id) => document.getElementById(id)?.textContent);
+    expect(texts).toEqual([DESCRIPTION, '10 MB まで']);
+  });
+});

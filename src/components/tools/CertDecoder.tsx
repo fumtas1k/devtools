@@ -628,7 +628,7 @@ export function CertDecoder() {
           placeholder={'-----BEGIN CERTIFICATE-----\nMIIB...\n-----END CERTIFICATE-----'}
           stackHeaderOnMobile
           headerRight={
-            <>
+            <div className="flex flex-wrap justify-end gap-x-3 gap-y-2">
               {(input.value || decodeState.status !== 'idle') && (
                 <ClearButton onClick={() => handleTextChange('')} focusAfterClearId="cert-input" />
               )}
@@ -636,7 +636,7 @@ export function CertDecoder() {
                 accept=".pem,.crt,.cer,.der,.p7b,.p12,.pfx"
                 onChange={handleFileChange}
               />
-            </>
+            </div>
           }
           hint="対応形式: PEM（.pem / .crt）/ DER（.der / .cer、Base64 の貼り付けも可）/ PKCS#7（.p7b）/ PKCS#12（.p12 / .pfx）"
           multiline

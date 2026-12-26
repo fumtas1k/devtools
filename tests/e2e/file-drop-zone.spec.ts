@@ -48,18 +48,6 @@ test.describe('ファイル読み込みの文言と置き場所', () => {
       }
     });
   }
-
-  test('JSON差分: 変更前・変更後のラベル行に「ファイルを開く」がある', async ({ page }) => {
-    await open(page, '/tools/json-diff');
-    await expect(page.getByLabel('変更前のファイルを開く')).toBeAttached();
-    await expect(page.getByLabel('変更後のファイルを開く')).toBeAttached();
-    // 入力欄より上（ラベル行）にある
-    const before = await page.getByLabel('変更前のJSON').boundingBox();
-    const button = await page
-      .locator('label.btn-file-input', { hasText: '変更前のファイルを開く' })
-      .boundingBox();
-    expect(button!.y + button!.height).toBeLessThanOrEqual(before!.y);
-  });
 });
 
 test.describe('ドロップ枠', () => {

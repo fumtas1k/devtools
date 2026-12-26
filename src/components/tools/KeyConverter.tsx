@@ -154,16 +154,24 @@ export function KeyConverter() {
           stackHeaderOnMobile
           headerRight={
             <div className="flex flex-wrap justify-end gap-x-3 gap-y-6">
-              {input && (
-                <ClearButton onClick={() => changeInput('')} focusAfterClearId="key-input" />
-              )}
-              <OpenFileButton accept=".pem,.der,.cer,.key,.json,.jwk" onChange={handleFileChange} />
-              <SampleButton onClick={() => changeInput(SAMPLE_RSA_PUBLIC_KEY)}>
-                RSA公開鍵のサンプル
-              </SampleButton>
-              <SampleButton onClick={() => changeInput(SAMPLE_EC_PRIVATE_KEY)}>
-                EC秘密鍵のサンプル
-              </SampleButton>
+              {/* 狭い幅で折り返しても 2 つのサンプルが同じ行に残るよう、ファイル操作と分けてまとめる */}
+              <div className="flex items-center gap-3">
+                {input && (
+                  <ClearButton onClick={() => changeInput('')} focusAfterClearId="key-input" />
+                )}
+                <OpenFileButton
+                  accept=".pem,.der,.cer,.key,.json,.jwk"
+                  onChange={handleFileChange}
+                />
+              </div>
+              <div className="flex items-center gap-3">
+                <SampleButton onClick={() => changeInput(SAMPLE_RSA_PUBLIC_KEY)}>
+                  RSA公開鍵のサンプル
+                </SampleButton>
+                <SampleButton onClick={() => changeInput(SAMPLE_EC_PRIVATE_KEY)}>
+                  EC秘密鍵のサンプル
+                </SampleButton>
+              </div>
             </div>
           }
         />
