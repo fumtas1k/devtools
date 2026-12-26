@@ -79,7 +79,7 @@ test.describe('QRリーダー（production CSP 適用）', () => {
       await page.goto('/tools/qr-reader');
       await waitForReactHydration(page);
       await page.getByRole('button', { name: '画像アップロード' }).click();
-      await page.getByLabel('画像を選択').setInputFiles({
+      await page.getByLabel('ファイルを選択').setInputFiles({
         name: 'qr.png',
         mimeType: 'image/png',
         buffer: Buffer.from(pngBase64, 'base64'),
@@ -97,7 +97,7 @@ test.describe('QRリーダー（production CSP 適用）', () => {
       await page.goto('/tools/qr-reader');
       await waitForReactHydration(page);
       await page.getByRole('button', { name: '画像アップロード' }).click();
-      await page.getByLabel('画像を選択').setInputFiles({
+      await page.getByLabel('ファイルを選択').setInputFiles({
         name: 'qr.png',
         mimeType: 'image/png',
         buffer: Buffer.from(pngBase64, 'base64'),
@@ -116,7 +116,7 @@ test.describe('QRリーダー（production CSP 適用）', () => {
       await page.goto('/tools/qr-reader');
       await waitForReactHydration(page);
       await page.getByRole('button', { name: '画像アップロード' }).click();
-      await page.getByLabel('画像を選択').setInputFiles({
+      await page.getByLabel('ファイルを選択').setInputFiles({
         name: 'qr.png',
         mimeType: 'image/png',
         buffer: Buffer.from(pngBase64, 'base64'),
@@ -142,7 +142,7 @@ test.describe('QRリーダー（production CSP 適用）', () => {
       await page.goto('/tools/qr-reader');
       await waitForReactHydration(page);
       await page.getByRole('button', { name: '画像アップロード' }).click();
-      await page.getByLabel('画像を選択').setInputFiles({
+      await page.getByLabel('ファイルを選択').setInputFiles({
         name: 'qr.png',
         mimeType: 'image/png',
         buffer: Buffer.from(pngBase64, 'base64'),
@@ -170,7 +170,7 @@ test.describe('QRリーダー（production CSP 適用）', () => {
       await page.goto('/tools/qr-reader');
       await waitForReactHydration(page);
       await page.getByRole('button', { name: '画像アップロード' }).click();
-      await page.getByLabel('画像を選択').setInputFiles({
+      await page.getByLabel('ファイルを選択').setInputFiles({
         name: 'qr.png',
         mimeType: 'image/png',
         buffer: Buffer.from(pngBase64, 'base64'),
@@ -188,7 +188,7 @@ test.describe('QRリーダー（production CSP 適用）', () => {
   // キーボードフォーカス可視化 (#136)
   // ────────────────────────────────
 
-  test('[陽性対照] 画像アップロードモードで Tab キー操作により「画像を選択」ラベルに outline が表示される', async ({
+  test('[陽性対照] 画像アップロードモードで Tab キー操作により「ファイルを選択」ラベルに outline が表示される', async ({
     browser,
   }) => {
     await withProductionCsp(browser, '/tools/qr-reader', async (page) => {
@@ -209,7 +209,7 @@ test.describe('QRリーダー（production CSP 適用）', () => {
     });
   });
 
-  test('[陰性対照] フォーカスを当てない初期状態では「画像を選択」ラベルに outline が表示されない', async ({
+  test('[陰性対照] フォーカスを当てない初期状態では「ファイルを選択」ラベルに outline が表示されない', async ({
     browser,
   }) => {
     await withProductionCsp(browser, '/tools/qr-reader', async (page) => {
@@ -261,7 +261,7 @@ test.describe('QRリーダー（production CSP 適用）', () => {
       );
 
       await page.getByRole('button', { name: '画像アップロード' }).click();
-      await page.getByLabel('画像を選択').setInputFiles({
+      await page.getByLabel('ファイルを選択').setInputFiles({
         name: 'blank.png',
         mimeType: 'image/png',
         buffer: blankPng,

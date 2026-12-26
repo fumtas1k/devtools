@@ -80,7 +80,7 @@ for (const finish of ['resolve', 'reject'] as const) {
         });
       });
       const input = page.getByLabel('MCP設定 JSON');
-      await page.getByLabel('JSONファイルを選択').setInputFiles({
+      await page.getByLabel('ファイルを開く').setInputFiles({
         name: 'slow.json',
         mimeType: 'application/json',
         buffer: Buffer.from('{}'),
@@ -116,7 +116,7 @@ test('読込中に再入力してサンプルをキャンセルすると再入�
         },
       });
     });
-    await page.getByLabel('JSONファイルを選択').setInputFiles({
+    await page.getByLabel('ファイルを開く').setInputFiles({
       name: 'slow.json',
       mimeType: 'application/json',
       buffer: Buffer.from('{}'),
@@ -263,7 +263,7 @@ test('ファイル・HTML風の値・保存と通信の試行', async ({ browser
     await page.getByRole('button', { name: '確認する' }).click();
     await expect(page.getByLabel('確認結果')).toContainText('<img src=x onerror=alert(1)>');
     await page.getByRole('button', { name: 'クリア' }).click();
-    await page.getByLabel('JSONファイルを選択').setInputFiles({
+    await page.getByLabel('ファイルを開く').setInputFiles({
       name: 'config.json',
       mimeType: 'application/json',
       buffer: Buffer.from(value),
@@ -287,7 +287,7 @@ test('ファイル・HTML風の値・保存と通信の試行', async ({ browser
 
 test('不正UTF-8と読込中のクリアを扱う', async ({ browser }) => {
   await withProductionCsp(browser, '/tools/mcp-config-inspector', async (page) => {
-    await page.getByLabel('JSONファイルを選択').setInputFiles({
+    await page.getByLabel('ファイルを開く').setInputFiles({
       name: 'bad.json',
       mimeType: 'application/json',
       buffer: Buffer.from([0xff]),
@@ -304,7 +304,7 @@ test('不正UTF-8と読込中のクリアを扱う', async ({ browser }) => {
         },
       });
     });
-    await page.getByLabel('JSONファイルを選択').setInputFiles({
+    await page.getByLabel('ファイルを開く').setInputFiles({
       name: 'slow.json',
       mimeType: 'application/json',
       buffer: Buffer.from('{}'),

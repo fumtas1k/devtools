@@ -78,8 +78,9 @@
     }
   }
 
-  /* TextFileDropZone: ファイルをドラッグしている間だけ、ドロップ先を破線で示す。
-     外側に余白を取って入力欄の枠やフォーカスリングと重ならないようにする。 */
+  /* TextFileDropZone / FileDropZone: ファイルをドラッグしている間だけ、ドロップ先を破線で示す。
+     外側に余白を取って入力欄の枠やフォーカスリングと重ならないようにする。
+     FileDropZone は常に破線の枠（border-dashed）を持ち、ドラッグ中はさらに強調する。 */
   .file-drop-zone {
     border-radius: var(--radius-lg);
   }

@@ -187,7 +187,7 @@ export const cases: Case[] = [
       await waitForReactHydration(page);
       await page.getByRole('button', { name: '画像アップロード' }).click();
       await page
-        .getByLabel('画像を選択')
+        .getByLabel('ファイルを選択')
         .setInputFiles({ name: 'qr.png', mimeType: 'image/png', buffer: image });
       await expect(page.getByText('diagnostic fictional text', { exact: true })).toBeVisible();
     },
@@ -207,7 +207,7 @@ export const cases: Case[] = [
       await page.getByRole('button', { name: '検証', exact: true }).click();
       await page.getByRole('button', { name: '画像アップロード' }).click();
       await page
-        .getByLabel('画像を選択')
+        .getByLabel('ファイルを選択')
         .setInputFiles({ name: 'ticket.png', mimeType: 'image/png', buffer: image });
       await expect(page.getByText('有効なチケット', { exact: true })).toBeVisible();
     },

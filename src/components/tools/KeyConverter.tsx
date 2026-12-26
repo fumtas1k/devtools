@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { InputField } from '@/components/ui/InputField';
 import { SampleButton } from '@/components/ui/SampleButton';
 import { OutputField } from '@/components/ui/OutputField';
-import { FileInputButton } from '@/components/ui/FileInputButton';
+import { OpenFileButton } from '@/components/ui/TextFileButton';
 import { ClearButton } from '@/components/ui/ClearButton';
 import { DownloadButton } from '@/components/ui/DownloadButton';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';
@@ -146,7 +146,7 @@ export function KeyConverter() {
           placeholder={
             '-----BEGIN PUBLIC KEY-----\nMIIBIjAN...\n-----END PUBLIC KEY-----\n\n（または DER の Base64、JWK JSON）'
           }
-          hint="対応形式: PEM（PUBLIC KEY / PRIVATE KEY）/ DER（Base64）/ JWK（JSON）"
+          hint="対応形式: PEM（PUBLIC KEY / PRIVATE KEY）/ DER（.der / .cer、Base64 の貼り付けも可）/ JWK（JSON）。ファイルは .pem / .der / .cer / .key / .json / .jwk を開けます"
           multiline
           rows={7}
           mono
@@ -154,23 +154,27 @@ export function KeyConverter() {
           stackHeaderOnMobile
           headerRight={
             <div className="flex flex-wrap justify-end gap-x-3 gap-y-6">
-              <SampleButton onClick={() => changeInput(SAMPLE_RSA_PUBLIC_KEY)}>
-                RSA公開鍵のサンプル
-              </SampleButton>
-              <SampleButton onClick={() => changeInput(SAMPLE_EC_PRIVATE_KEY)}>
-                EC秘密鍵のサンプル
-              </SampleButton>
+              {/* 狭い幅で折り返しても 2 つのサンプルが同じ行に残るよう、ファイル操作と分けてまとめる */}
+              <div className="flex items-center gap-3">
+                {input && (
+                  <ClearButton onClick={() => changeInput('')} focusAfterClearId="key-input" />
+                )}
+                <OpenFileButton
+                  accept=".pem,.der,.cer,.key,.json,.jwk"
+                  onChange={handleFileChange}
+                />
+              </div>
+              <div className="flex items-center gap-3">
+                <SampleButton onClick={() => changeInput(SAMPLE_RSA_PUBLIC_KEY)}>
+                  RSA公開鍵のサンプル
+                </SampleButton>
+                <SampleButton onClick={() => changeInput(SAMPLE_EC_PRIVATE_KEY)}>
+                  EC秘密鍵のサンプル
+                </SampleButton>
+              </div>
             </div>
           }
         />
-        {/* ファイル選択 */}
-        <div className="flex flex-wrap items-center gap-3">
-          <FileInputButton accept=".pem,.der,.cer,.key,.json,.jwk" onChange={handleFileChange}>
-            ファイルを選択
-          </FileInputButton>
-          <span className="caption text-muted">.pem / .der / .cer / .key / .json / .jwk</span>
-          {input && <ClearButton onClick={() => changeInput('')} focusAfterClearId="key-input" />}
-        </div>
       </div>
 
       {/* 読み込み中 */}

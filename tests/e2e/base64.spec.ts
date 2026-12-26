@@ -243,7 +243,7 @@ test.describe('Base64 エンコード/デコード（production CSP 適用）', 
           mimeType: 'image/png',
           buffer: pngBuffer,
         });
-        await page.getByLabel('別のファイルを選択').setInputFiles({
+        await page.getByLabel('ファイルを選択').setInputFiles({
           name: 'big.bin',
           mimeType: 'application/octet-stream',
           buffer: Buffer.alloc(5 * 1024 * 1024 + 1),
