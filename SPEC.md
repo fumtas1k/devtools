@@ -1022,6 +1022,7 @@ eventId|ticketId|timestamp|name|category|signature
 - （TOTPのみ）周期: [30秒] / [60秒]
 - （HOTPのみ）カウンタ値
 - 発行者名 / アカウント（otpauth URI 生成用）
+- otpauth:// URI の読み込み（任意）: [読み込む] で種別・シークレット・アルゴリズム・桁数・周期 / カウンタ・発行者名・アカウントを各欄に反映する。成功したら URI 欄は空に戻す。本ツールが扱えない値（6〜8 桁以外、30/60 秒以外など）や HOTP の counter 欠落はエラーにし、各欄は変えない
 
 **処理:**
 
@@ -1037,13 +1038,15 @@ eventId|ticketId|timestamp|name|category|signature
 - 次コード（TOTP のみ）
 - 残り秒数プログレスバー（TOTP のみ、countdown 方向）
 - otpauth:// URI（`role="textbox"`、コピーボタン付き）
+- otpauth URI の QR コード（[QR コードを表示] を押したときだけ。`role="img"`、読み上げ名は固定文言で URI を含めない）
 - 検証結果（`aria-live="assertive"`、有効 / 無効）
 
 **セキュリティ方針:**
 
 - シークレット鍵はサーバーへ一切送信しない（すべてクライアント計算）
 - シークレット入力は `type="password"` 規定、ページ離脱で State 消去
-- otpauth URI 内の QR コードは本ツール内で描画しない（`/tools/qr-code` へ誘導）。secret を含む QR を自動表示すると画面録画等での意図せず露出リスクがあるため
+- URI 読み込み欄は平文の text 入力（貼り付けた URI を確認できるようにするため）。読み込みに成功したら空に戻し、`autocomplete="off"` を付ける
+- otpauth URI の QR コードは自動表示しない（押したときだけ描画し、シークレットが変わったときや URI が作れなくなったときは表示を解除する）。secret を含む QR を自動表示すると画面録画等での意図せず露出リスクがあるため（`docs/decisions.md` [205]）
 
 **制約:**
 

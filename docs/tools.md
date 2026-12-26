@@ -145,7 +145,8 @@ UUID v4 / v7 の生成は `uuid` パッケージの `v4()` / `v7()` に委譲す
 2. **HOTP**: シークレットを HMAC 鍵としてインポートし、8 バイトのビッグエンディアンのカウンタに対して HMAC を計算する。MAC の末尾 nibble をオフセットとして 4 バイトを動的に切り出し（dynamic truncation）、最上位ビットをマスクした 31 bit 値を `10^digits` で剰余して指定桁数のコードにする。
 3. **TOTP**: カウンタを `floor(現在時刻ms / (period × 1000))` として算出し、あとは HOTP と同じ。
 4. **検証**: 現在カウンタの前後 ±window（既定 ±1）を走査して一致を探す。比較は定数時間（`timingSafeEqual`）で行い、早期 return せず window 全件を走査する（タイミング攻撃耐性）。
-5. **`otpauth://` URI**: 認証アプリ取り込み用の URI を組み立てる（issuer に `:` を含むと throw、secret は defensive に URL エンコード）。
+5. **`otpauth://` URI**: 認証アプリ取り込み用の URI を組み立てる（issuer に `:` を含むと throw、secret は defensive に URL エンコード）。押したときだけ、同じ URI の QR コードを `createQrSvg` で描画する。
+6. **URI の読み込み**: `otpauth://totp|hotp/ラベル?パラメータ` を分解して各欄に反映する。ラベルは「発行者:アカウント」または「アカウント」で、`issuer` パラメータがあればラベルの発行者より優先する。secret は小文字・空白・padding を正規化してから Base32 として検証する。`algorithm` / `digits` / `period` の省略時は SHA1 / 6 / 30。
 
 #### 準拠仕様・RFC
 
@@ -157,6 +158,7 @@ UUID v4 / v7 の生成は `uuid` パッケージの `v4()` / `v7()` に委譲す
 
 - 検証の時刻ずれ許容は前後 ±1 ステップ（既定）。大きな時計ずれは検証に失敗する。
 - 不正な Base32 文字・長さはデコード時に throw する。
+- URI の読み込みでは、本ツールが扱えない値（SHA-1/256/512 以外、6〜8 桁以外、30/60 秒以外）と HOTP の `counter` 欠落を既定値に丸めずエラーにする。`image` など他のパラメータは無視する。
 - HMAC・乱数生成は Web Crypto API に依存するため、`crypto.subtle` が利用可能なセキュアコンテキスト（HTTPS / localhost）が前提。
 
 ### 日本語ダミー個人データ生成

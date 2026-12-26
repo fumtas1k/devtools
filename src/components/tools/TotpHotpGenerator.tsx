@@ -15,10 +15,12 @@ import {
   totp,
   verifyTotp,
   buildOtpauthUri,
+  parseOtpauthUri,
   type HashAlgo,
   type Digits,
   type Period,
 } from '@/utils/totp-hotp';
+import { createQrSvg } from '@/utils/qrcode';
 
 // RFC 6238 Appendix B SHA-1 テストベクタの secret (ASCII "12345678901234567890") を Base32 化したもの。
 // 32 文字 = 160 bit で RFC 4226 §4 R6 強推奨を満たし、ツール自身の「ランダム生成は 160 bit」
@@ -58,6 +60,19 @@ const PERIOD_OPTIONS: { value: string; label: string }[] = [
   { value: '60', label: '60秒' },
 ];
 
+// QR の SVG に入れる読み上げ名。URI（= secret）は読み上げさせないため固定文言にする。
+const QR_TITLE = '<title>otpauth URI の QR コード</title>';
+
+function buildQrSvg(uri: string): string | null {
+  try {
+    // 図形は createQrSvg が URI から作り、加える文字列は固定の title だけなので
+    // dangerouslySetInnerHTML に利用者の入力がそのまま入ることはない（common.md 9.4）。
+    return createQrSvg(uri, 'M').replace(/<svg([^>]*)>/, `<svg$1 role="img">${QR_TITLE}`);
+  } catch {
+    return null;
+  }
+}
+
 function formatCodeDisplay(code: string): string {
   if (!code) return '';
   const mid = Math.ceil(code.length / 2);
@@ -84,6 +99,13 @@ export function TotpHotpGeneratorTool() {
   const [verificationInput, setVerificationInput] = useState('');
   const [verificationResult, setVerificationResult] = useState<VerifyResult>(null);
   const [verifying, setVerifying] = useState(false);
+
+  // otpauth:// URI の読み込み（#1085）。
+  const [importUri, setImportUri] = useState('');
+  const [importError, setImportError] = useState('');
+  const [importNotice, setImportNotice] = useState('');
+  // secret を含む QR は自動で出さず、押したときだけ表示する（decisions [205]）。
+  const [showQr, setShowQr] = useState(false);
 
   const issuerHasColon = issuer.includes(':');
 
@@ -161,6 +183,8 @@ export function TotpHotpGeneratorTool() {
   // counter のリセットは「ランダム生成時のみ」という別軸の責務なので呼び出し側で行う。
   const replaceSecret = (next: string) => {
     setSecretBase32(next);
+    // 別の secret の QR を押さずに出さないよう、secret が変わったら QR の表示も解除する。
+    setShowQr(false);
     setCurrentCode('');
     setHotpCode('');
     setVerificationResult(null);
@@ -189,6 +213,32 @@ export function TotpHotpGeneratorTool() {
       // reduced-motion 環境での static ring 持続時間がアニメと食い違う。
       regenTimerRef.current = window.setTimeout(() => setRegenFlash(false), 1200);
     });
+  };
+
+  const handleImportUri = () => {
+    let parsed;
+    try {
+      parsed = parseOtpauthUri(importUri);
+    } catch (e) {
+      setImportNotice('');
+      setImportError(e instanceof Error ? e.message : 'URI を読み込めませんでした');
+      return;
+    }
+    // 検証モード中に TOTP の URI を読んだときは、検証を続けられるようモードを保つ。
+    if (!(mode === 'verify' && parsed.type === 'totp')) setMode(parsed.type);
+    replaceSecret(parsed.secretBase32);
+    setNextCode('');
+    setAlgorithm(parsed.algorithm);
+    setDigits(parsed.digits);
+    if (parsed.period !== undefined) setPeriod(parsed.period);
+    setCounterStr(parsed.counter !== undefined ? parsed.counter.toString() : '0');
+    setIssuer(parsed.issuer);
+    setAccountLabel(parsed.account);
+    // 読み込んだ URI には secret がそのまま入っているので、欄に残さない。
+    setImportUri('');
+    setImportError('');
+    setShowQr(false);
+    setImportNotice('URI の内容を各欄に反映しました');
   };
 
   const handleGenerateHotp = async () => {
@@ -251,6 +301,16 @@ export function TotpHotpGeneratorTool() {
     issuerHasColon,
   ]);
 
+  // URI が作れなくなったら QR の表示も解除する。再び URI ができたときに押さずに出ないようにする。
+  useEffect(() => {
+    if (!otpauthUri) setShowQr(false);
+  }, [otpauthUri]);
+
+  const qrSvg = useMemo(
+    () => (showQr && otpauthUri ? buildQrSvg(otpauthUri) : null),
+    [showQr, otpauthUri]
+  );
+
   const handleClear = () => {
     setSecretBase32('');
     setCurrentCode('');
@@ -262,6 +322,10 @@ export function TotpHotpGeneratorTool() {
     setIssuer('');
     setAccountLabel('');
     setRemainingSec(period);
+    setImportUri('');
+    setImportError('');
+    setImportNotice('');
+    setShowQr(false);
   };
 
   const displayCode = mode === 'hotp' ? hotpCode : currentCode;
@@ -274,6 +338,39 @@ export function TotpHotpGeneratorTool() {
           シークレット鍵と設定
         </div>
         <div className="bg-default p-4 space-y-4">
+          <div className="space-y-2">
+            <InputField
+              id="totp-import-uri"
+              label="otpauth:// URI から読み込む（任意）"
+              value={importUri}
+              onChange={(v) => {
+                setImportUri(v);
+                setImportError('');
+                setImportNotice('');
+              }}
+              placeholder="otpauth://totp/MyApp:user@example.com?secret=..."
+              mono
+              autoComplete="off"
+              spellCheck={false}
+              error={importError || undefined}
+              onKeyDown={(e) => {
+                if (e.nativeEvent.isComposing) return;
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  if (importUri.trim()) handleImportUri();
+                }
+              }}
+            />
+            <div className="flex items-center gap-3">
+              <ActionButton onClick={handleImportUri} disabled={!importUri.trim()}>
+                読み込む
+              </ActionButton>
+              <span role="status" aria-live="polite" className="caption text-muted">
+                {importNotice}
+              </span>
+            </div>
+          </div>
+
           <div>
             <p className="body-emphasis text-default mb-2">モード</p>
             <ToggleGroup
@@ -495,7 +592,7 @@ export function TotpHotpGeneratorTool() {
       {/* ─── Section 3: otpauth URI ─── */}
       <div className="rounded-lg border border-default overflow-hidden">
         <div className="body-emphasis text-default bg-subtle border-b border-default px-4 py-3">
-          otpauth:// URI（QRコード生成用）
+          otpauth:// URI と QR コード
         </div>
         <div className="bg-default p-4 space-y-4">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -534,13 +631,31 @@ export function TotpHotpGeneratorTool() {
               </p>
             )}
           {otpauthUri && (
-            <p className="caption text-muted">
-              このURIをコピーして{' '}
-              <a href="/tools/qr-code" className="text-link-plain hover:underline">
-                QRコード生成ツール
-              </a>{' '}
-              に貼り付けると、Google Authenticator 等で読み取れます。
-            </p>
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center gap-3">
+                <ActionButton onClick={() => setShowQr((v) => !v)}>
+                  {showQr ? 'QR コードを隠す' : 'QR コードを表示'}
+                </ActionButton>
+                <span className="caption text-muted">
+                  QR コードには secret が含まれます。画面共有や録画に注意してください。
+                </span>
+              </div>
+              {showQr && !qrSvg && (
+                <ErrorMessage message="QR コードを生成できませんでした。発行者名やアカウントが長すぎる可能性があります。" />
+              )}
+              {qrSvg && (
+                <div className="flex flex-col items-center gap-3">
+                  <div
+                    data-testid="totp-qr-container"
+                    className="w-[200px] h-[200px]"
+                    dangerouslySetInnerHTML={{ __html: qrSvg }}
+                  />
+                  <p className="caption text-muted">
+                    Google Authenticator 等の認証アプリで読み取ると登録できます。
+                  </p>
+                </div>
+              )}
+            </div>
           )}
         </div>
       </div>
