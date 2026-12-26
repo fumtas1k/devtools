@@ -73,6 +73,11 @@ export function JsonCsvTool() {
     reset();
   };
 
+  const handleDownloadJson = () => {
+    if (!output) return;
+    downloadText(output, 'output.json', 'application/json');
+  };
+
   const handleDownloadCsv = () => {
     // ボタン側でも `disabled={!output}` で防御しているが念のため二重防御
     if (!output) return;
@@ -88,7 +93,14 @@ export function JsonCsvTool() {
         variant="secondary"
         disabled={isPending || !output}
       />
-    ) : null;
+    ) : (
+      <DownloadButton
+        onClick={handleDownloadJson}
+        label="JSONダウンロード"
+        variant="secondary"
+        disabled={isPending || !output}
+      />
+    );
 
   return (
     <div className="space-y-6">

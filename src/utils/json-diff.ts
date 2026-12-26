@@ -146,7 +146,14 @@ export function compareJson(before: string, after: string): CompareResult {
   return compareDocuments(left, right);
 }
 
-function compareDocuments(left: Document, right: Document): CompareResult {
+type ChangeVisitor = (
+  kind: JsonChange['kind'],
+  parts: readonly string[],
+  a?: Node,
+  b?: Node
+) => void;
+
+function compareDocuments(left: Document, right: Document, visit?: ChangeVisitor): CompareResult {
   let total = 0;
   const changes: JsonChange[] = [];
   const beforeRanges: JsonDiffRange[] = [];
@@ -159,6 +166,7 @@ function compareDocuments(left: Document, right: Document): CompareResult {
   };
   function emit(kind: JsonChange['kind'], a?: Node, b?: Node) {
     total++;
+    visit?.(kind, parts, a, b);
     if (a) beforeRanges.push(range(a, kind === 'removed'));
     if (b) afterRanges.push(range(b, kind === 'added'));
     if (changes.length >= MAX_VISIBLE_CHANGES) return;
@@ -219,4 +227,30 @@ function compareDocuments(left: Document, right: Document): CompareResult {
     beforeRanges: beforeRanges.sort(byStart),
     afterRanges: afterRanges.sort(byStart),
   };
+}
+
+/** JSON Pointer（RFC 6901）。画面用の displayPath と違い、長くても省略しない */
+function pointer(parts: readonly string[]): string {
+  return parts.map((part) => '/' + part.replaceAll('~', '~0').replaceAll('/', '~1')).join('');
+}
+
+/**
+ * 全ての差分を保存用の JSON 文字列にする。比較できない入力なら null。
+ *
+ * 画面の変更点一覧（先頭 200 件・値は 500 コード単位までの抜粋）と違い、件数も値も省略しない。
+ * 値は原文の span をそのまま埋め込むので、大きな整数や数値表記を失わない（整形は呼び出し側）。
+ * 形式: `{"total": 件数, "changes": [{"kind": "added|removed|changed", "path": JSON Pointer, "before"?: 値, "after"?: 値}]}`
+ */
+export function exportJsonDiff(beforeText: string, afterText: string): string | null {
+  const left = prepare(beforeText);
+  const right = prepare(afterText);
+  if (typeof left === 'string' || typeof right === 'string') return null;
+  const entries: string[] = [];
+  compareDocuments(left, right, (kind, parts, a, b) => {
+    let entry = `{"kind":${JSON.stringify(kind)},"path":${JSON.stringify(pointer(parts))}`;
+    if (a) entry += `,"before":${source(left, a)}`;
+    if (b) entry += `,"after":${source(right, b)}`;
+    entries.push(entry + '}');
+  });
+  return `{"total":${entries.length},"changes":[${entries.join(',')}]}`;
 }

@@ -8,7 +8,15 @@ import { SampleInputGroup } from '@/components/ui/SampleInputGroup';
 import { TextFileButton } from '@/components/ui/TextFileButton';
 import { TextFileDropZone } from '@/components/ui/TextFileDropZone';
 import { useTextFileInput } from '@/hooks/useTextFileInput';
-import { compareJson, MAX_JSON_DIFF_INPUT, type JsonChange } from '@/utils/json-diff';
+import { DownloadButton } from '@/components/ui/DownloadButton';
+import {
+  compareJson,
+  exportJsonDiff,
+  MAX_JSON_DIFF_INPUT,
+  type JsonChange,
+} from '@/utils/json-diff';
+import { processJson } from '@/utils/json-formatter';
+import { downloadText } from '@/utils/download';
 
 // 比較できるのは UTF-16 で MAX_JSON_DIFF_INPUT 単位まで。UTF-8 は 1 単位あたり最大 3 バイト
 // （サロゲートペアは 2 単位で 4 バイト）で、読み込み時に除く BOM が 3 バイトなので、
@@ -59,6 +67,17 @@ export function JsonDiff() {
     setBefore('{\n  "name": "demo",\n  "version": 1,\n  "preview": false\n}');
     setAfter('{\n  "name": "demo",\n  "version": 2,\n  "region": "jp"\n}');
     setResult(undefined);
+  }
+
+  function download() {
+    // 比較した時点の入力で書き出す（比較後に編集すると result は消えるので、ここでは一致している）
+    const exported = exportJsonDiff(before, after);
+    if (exported === null) return;
+    downloadText(
+      processJson(exported, { mode: 'format', indent: '2' }).output,
+      'diff.json',
+      'application/json'
+    );
   }
 
   function clear() {
@@ -136,9 +155,17 @@ export function JsonDiff() {
         はファイルを開く・各欄へのドラッグ&ドロップでも入力できます（UTF-8）。
       </p>
       <section aria-labelledby="json-diff-heading" className="space-y-3">
-        <h2 id="json-diff-heading" className="text-lg font-bold text-default">
-          比較結果
-        </h2>
+        <div className="flex min-h-9 flex-wrap items-center justify-between gap-3">
+          <h2 id="json-diff-heading" className="text-lg font-bold text-default">
+            比較結果
+          </h2>
+          <DownloadButton
+            onClick={download}
+            label="JSONダウンロード"
+            variant="secondary"
+            disabled={!result?.ok || result.total === 0}
+          />
+        </div>
         <p role="status" className="text-default">
           {result?.ok
             ? result.total === 0

@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { withProductionCsp } from './helpers';
 
@@ -138,5 +139,41 @@ test('差分が多い場合も全文を欠けなくページ移動できる', as
     await expect(left.getByRole('button', { name: '次へ' })).toBeDisabled();
     await left.getByRole('button', { name: '前へ' }).click();
     await expect(code).toHaveText(first);
+  });
+});
+
+test('比較結果の全ての差分を diff.json としてダウンロードできる', async ({ browser }) => {
+  await withProductionCsp(browser, '/tools/json-diff', async (page) => {
+    const downloadBtn = page.getByRole('button', { name: 'JSONダウンロード' });
+    // 比較するまでは保存できない
+    await expect(downloadBtn).toBeDisabled();
+    await page.getByLabel('変更前のJSON').fill('{"id": 12345678901234567890, "a": 1}');
+    await page.getByLabel('変更後のJSON').fill('{"id": 12345678901234567891, "b": 2}');
+    await page.getByRole('button', { name: '比較する' }).click();
+    await expect(downloadBtn).toBeEnabled();
+
+    const downloadPromise = page.waitForEvent('download');
+    await downloadBtn.click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toBe('diff.json');
+    const text = fs.readFileSync((await download.path())!, 'utf8');
+    // 大きな整数は原文のまま
+    expect(text).toContain('"before": 12345678901234567890');
+    expect(JSON.parse(text)).toMatchObject({
+      total: 3,
+      changes: [
+        { kind: 'changed', path: '/id' },
+        { kind: 'removed', path: '/a', before: 1 },
+        { kind: 'added', path: '/b', after: 2 },
+      ],
+    });
+
+    // 差分が無いときは保存しない
+    await page.getByLabel('変更後のJSON').fill('{"id": 12345678901234567890, "a": 1}');
+    await page.getByRole('button', { name: '比較する' }).click();
+    await expect(page.getByRole('region', { name: '比較結果' }).getByRole('status')).toHaveText(
+      '差分はありません。'
+    );
+    await expect(downloadBtn).toBeDisabled();
   });
 });
