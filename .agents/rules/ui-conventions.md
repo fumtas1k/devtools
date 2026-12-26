@@ -24,7 +24,8 @@ UI コンポーネントの変更時と、Playwright で UI 確認・E2E テス�
 | `ToggleGroup<T>`      | 排他選択トグル（モード切替等）                                                                                                                                                                                                                                                      |
 | `ToggleChips<T>`      | 多選択トグルチップ群。`<fieldset>`/`<legend>` で意味付け、各チップは `aria-pressed` ボタン。`count` prop で件数バッジ表示（マスク検出件数等）、`token` prop で文字トークンを等幅バッジ表示（フラグ g/i/m 等）、`legendVisible={false}` で見出しを sr-only 化（a11y ツリーには残す） |
 | `FileInputButton`     | ファイル選択ボタン。label 内包 input 構造で `:has(input:focus-visible)` によるキーボードフォーカス可視化に対応                                                                                                                                                                      |
-| `TextFileButton`      | テキストファイルを開くボタン（`useTextFileInput` と組み合わせる）。完了は sr-only の aria-live で読み上げる。ドロップ先は `TextFileDropZone` で入力欄を包む                                                                                                                         |
+| `TextFileButton`      | テキストファイルを開くボタン（`useTextFileInput` と組み合わせる）。完了は sr-only の aria-live で読み上げる。ドロップ先は `TextFileDropZone` で入力欄を包む。独自の読み込み処理を持つツールは同じ文言の `OpenFileButton` を使う。配置は 2 章「ファイル読み込みの置き場所と文言」    |
+| `FileDropZone`        | ファイル自体を入力にするツールのドロップ枠（破線の枠・説明・「ファイルを選択」・補足）。枠全体がドロップ先                                                                                                                                                                          |
 | `NotificationBanner`  | DADS color-chip 型の通知バナー（variant: warning/error/info/success、title + 本文）                                                                                                                                                                                                 |
 | `StatusBadge`         | 状態を表す filled ピルバッジ（tone: error/success/warning/info）。`decorative` prop で `aria-hidden` を付与し、隣接する通知バナー等が意味を担保する文脈での二重読み上げを抑制できる                                                                                                 |
 | `ChipLabel`           | アウトライン型ラベルチップ（tone: error/info/neutral、任意 icon）                                                                                                                                                                                                                   |
@@ -66,6 +67,13 @@ UI コンポーネントの変更時と、Playwright で UI 確認・E2E テス�
 
 - 1 欄に直接入力する場合は、連動する欄があっても入力元の欄のラベル行右端に `InputField.onSampleClick` を使う。複数のサンプルを選べる場合は `headerRight` に共通の `SampleButton` を置き、種類をラベルに含める。狭い画面で複数の操作が折り返す場合は `stackHeaderOnMobile` を使い、ラベルの下に操作をまとめる。
 - 1 回の操作で複数欄に直接入力する場合は `SampleInputGroup` で関連を示し、先頭の入力欄のラベルに操作を添える。サンプルだけの行をグループの外に作らず、比較・解析などの実行ボタンとは並べない。
+
+### ファイル読み込みの置き場所と文言
+
+使い方で 2 種類に分け、ボタン名に「JSON」「画像」など種類を入れない（種類は枠の説明・ヒント・`accept` で伝える。`docs/decisions.md [212]`）。
+
+- **中身を入力欄に読み込む**（JSON 系・MCP 設定・証明書・鍵・CSR など）: 入力欄のラベル行（`headerRight`）に「ファイルを開く」（`TextFileButton` / `OpenFileButton`）。サンプルボタンの左に置く。入力があるときだけ出すクリアは、さらにその左。
+- **ファイル自体が入力**（ハッシュ・HAR・文字コード変換・Base64 エンコード・QR 読み取りなど）: `FileDropZone` の枠の中に「ファイルを選択」。選択中のファイル名は枠の `children` に置く。
 
 ### 2.4 ToggleGroup のモード切替時のリセット要否
 

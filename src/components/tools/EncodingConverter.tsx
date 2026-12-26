@@ -1,10 +1,11 @@
-import { useState, useRef, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { ToggleGroup } from '@/components/ui/ToggleGroup';
 import { Select } from '@/components/ui/Select';
 import { InputField } from '@/components/ui/InputField';
 import { OutputField } from '@/components/ui/OutputField';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';
 import { ClearButton } from '@/components/ui/ClearButton';
+import { FileDropZone } from '@/components/ui/FileDropZone';
 import { DownloadButton } from '@/components/ui/DownloadButton';
 import { getErrorMessage } from '@/utils/errors';
 import { downloadBytes } from '@/utils/download';
@@ -135,8 +136,6 @@ export function EncodingConverterTool() {
   // file I/O 用エラー（handleFileChange の validation 失敗 / arrayBuffer reject で使用）
   const [fileError, setFileError] = useState('');
 
-  const fileInputRef = useRef<HTMLInputElement>(null);
-
   // activeBytes をメモ化し、テキスト入力中のキー入力ごとに新しい Uint8Array 参照が
   // 生成されないようにする。これにより依存配列が安定し、effect の過剰スケジュールを防ぐ。
   const activeBytes = useMemo<Uint8Array | null>(() => {
@@ -166,11 +165,7 @@ export function EncodingConverterTool() {
   // エラーの合流: file I/O を最優先、次に detect、convert の順
   const error = fileError || detectError || convertError;
 
-  async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-
+  async function handleFile(file: File) {
     const validation = await validateFile(file, {
       kind: 'text',
       maxBytes: 10 * 1024 * 1024,
@@ -272,36 +267,14 @@ export function EncodingConverterTool() {
       {/* ファイル入力 */}
       {inputMethod === 'file' && (
         <div>
-          <div className="caption text-default font-bold mb-3">ファイルを選択</div>
-          <label className="flex items-center gap-3 rounded-lg px-4 py-3 cursor-pointer transition-colors caption border border-dashed border-default bg-subtle text-muted">
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-              <polyline points="17 8 12 3 7 8" />
-              <line x1="12" y1="3" x2="12" y2="15" />
-            </svg>
-            <span>{fileName || 'クリックしてファイルを選択'}</span>
-            <input
-              ref={fileInputRef}
-              type="file"
-              className="sr-only"
-              onChange={handleFileChange}
-              aria-label="ファイルを選択"
-              accept={ACCEPT_ATTR}
-            />
-          </label>
-          <p className="hint-xs text-muted mt-1">
-            対応形式: テキストファイル（.txt / .csv / .json / .xml / .yaml / .toml 等）・最大 10 MB
-          </p>
+          <FileDropZone
+            description="変換するファイルをドラッグ&ドロップ、または選択"
+            accept={ACCEPT_ATTR}
+            onFile={(file) => void handleFile(file)}
+            hint="対応形式: テキストファイル（.txt / .csv / .json / .xml / .yaml / .toml 等）・最大 10 MB"
+          >
+            {fileName && <p className="wrap-anywhere">{fileName}</p>}
+          </FileDropZone>
           {fileBytes && (
             <div className="mt-2 rounded-md px-3 py-2 font-mono caption text-muted bg-subtle border border-default break-all">
               <span className="text-default">{formatBytes(fileBytes.length)}</span>

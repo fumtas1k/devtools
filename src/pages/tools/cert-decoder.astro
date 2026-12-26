@@ -13,7 +13,7 @@ const tool = tools.find((t) => t.slug === 'cert-decoder')!;
   <ToolInfoSection>
     <p class="tool-info-body">
       PEM / DER / PKCS#7 / PKCS#12（.pfx /
-      .p12）形式の証明書を貼り付けるかファイル選択するだけで、Subject・SAN・有効期限・署名アルゴリズム・公開鍵情報・SCT
+      .p12）形式の証明書を貼り付けるか「ファイルを開く」で読み込むだけで、Subject・SAN・有効期限・署名アルゴリズム・公開鍵情報・SCT
       などの主要フィールドをブラウザ内で即座に解析して表示します。複数の証明書を一度に入力すると、issuer→subject
       の正しいチェーン順に並べ替え、隣接ペアの署名をブラウザ内の Web Crypto API
       で検証します。PKCS#12 はパスワードを入力すると証明書チェーンに加えて秘密鍵（メタ情報と PKCS#8
@@ -22,7 +22,7 @@ const tool = tools.find((t) => t.slug === 'cert-decoder')!;
     <h3 class="mb-2 mt-4 tool-info-heading">対応形式</h3>
     <ul class="list-inside list-disc space-y-1 tool-info-list">
       <li>PEM（-----BEGIN CERTIFICATE----- ブロック、複数連結可）</li>
-      <li>DER バイナリ（.der / .cer ファイル選択）</li>
+      <li>DER バイナリ（.der / .cer ファイルを開く）</li>
       <li>PKCS#7 / P7B（.p7b、証明書抽出のみ）</li>
       <li>PKCS#12（.pfx / .p12、パスワード復号。PBES2/AES 暗号のみ）</li>
       <li>Base64 エンコード済み DER（PEM ヘッダなし）</li>

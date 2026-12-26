@@ -1,6 +1,6 @@
 import { useRef, useState, type ChangeEvent } from 'react';
 import { InputField } from '@/components/ui/InputField';
-import { FileInputButton } from '@/components/ui/FileInputButton';
+import { OpenFileButton } from '@/components/ui/TextFileButton';
 import { ActionButton } from '@/components/ui/ActionButton';
 import { SubmitShortcutHint } from '@/components/ui/SubmitShortcutHint';
 import { SUBMIT_SHORTCUT_KEYS, onSubmitShortcut } from '@/utils/submitShortcut';
@@ -82,12 +82,10 @@ export function McpConfigInspector() {
           edit(SAMPLE);
         }}
         error={error || (result?.ok === false ? result.error : undefined)}
+        headerRight={<OpenFileButton accept=".json,application/json" onChange={readFile} />}
         hint="mcpServers形式のJSONのみ対応。JSONC、YAML、TOML、VS Code形式や拡張設定は対象外です。最大256 KiB。"
       />
       <div className="flex flex-wrap items-center gap-3">
-        <FileInputButton accept=".json,application/json" onChange={readFile}>
-          JSONファイルを選択
-        </FileInputButton>
         <ActionButton variant="primary" onClick={inspect} aria-keyshortcuts={SUBMIT_SHORTCUT_KEYS}>
           確認する
         </ActionButton>

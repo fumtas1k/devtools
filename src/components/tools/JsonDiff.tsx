@@ -116,7 +116,8 @@ export function JsonDiff() {
   return (
     <div className="space-y-6">
       <SampleInputGroup label="比較するJSON">
-        <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
+        {/* 2 列にするのは、見出し行に「ファイルを開く」と「両方にサンプルを入力」が収まる幅（lg）から */}
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
           <TextFileDropZone file={beforeFile}>
             <InputField
               id="json-diff-before"
@@ -124,7 +125,17 @@ export function JsonDiff() {
               label="変更前のJSON"
               value={before}
               onChange={changeBefore}
-              headerRight={<SampleButton onClick={fillSample}>両方にサンプルを入力</SampleButton>}
+              stackHeaderOnMobile
+              headerRight={
+                <>
+                  <TextFileButton
+                    file={beforeFile}
+                    accept=".json,application/json"
+                    ariaLabel="変更前のファイルを開く"
+                  />
+                  <SampleButton onClick={fillSample}>両方にサンプルを入力</SampleButton>
+                </>
+              }
               error={beforeFile.error || (result?.ok === false ? result.beforeError : undefined)}
               multiline
               rows={8}
@@ -133,14 +144,6 @@ export function JsonDiff() {
               autoComplete="off"
               spellCheck={false}
             />
-            {/* ラベル行はサンプル操作で幅が埋まるため、ファイル操作は入力欄の下に置く */}
-            <div className="mt-3">
-              <TextFileButton
-                file={beforeFile}
-                accept=".json,application/json"
-                ariaLabel="変更前のファイルを開く"
-              />
-            </div>
           </TextFileDropZone>
           <TextFileDropZone file={afterFile}>
             <InputField
@@ -149,6 +152,13 @@ export function JsonDiff() {
               label="変更後のJSON"
               value={after}
               onChange={changeAfter}
+              headerRight={
+                <TextFileButton
+                  file={afterFile}
+                  accept=".json,application/json"
+                  ariaLabel="変更後のファイルを開く"
+                />
+              }
               error={afterFile.error || (result?.ok === false ? result.afterError : undefined)}
               multiline
               rows={8}
@@ -157,13 +167,6 @@ export function JsonDiff() {
               autoComplete="off"
               spellCheck={false}
             />
-            <div className="mt-3">
-              <TextFileButton
-                file={afterFile}
-                accept=".json,application/json"
-                ariaLabel="変更後のファイルを開く"
-              />
-            </div>
           </TextFileDropZone>
         </div>
       </SampleInputGroup>
