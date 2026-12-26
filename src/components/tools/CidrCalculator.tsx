@@ -373,7 +373,6 @@ export function CidrCalculatorTool() {
           label="CIDR 一覧（1 行 1 CIDR）"
           value={overlapInput}
           onChange={setOverlapInput}
-          headerRight={clearButton}
           multiline
           rows={6}
           placeholder={'10.0.0.0/8\n10.1.0.0/16\n192.168.0.0/24'}
@@ -383,6 +382,8 @@ export function CidrCalculatorTool() {
           resize
         />
       )}
+      {/* 重複検出の見出しは長く、スマホ幅で見出し行に並べると折り返して入力欄がずれるため、入力欄の下に置く */}
+      {mode === 'overlap' && clearButton && <div>{clearButton}</div>}
 
       {/* エラー表示（空入力時は表示しない。overlap モードでは行エラーを別途表示するためスキップ） */}
       {mode !== 'overlap' && displayError && (

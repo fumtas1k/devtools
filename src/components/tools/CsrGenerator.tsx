@@ -153,12 +153,13 @@ export function CsrGenerator() {
     async (e: React.ChangeEvent<HTMLInputElement>) => {
       const file = e.target.files?.[0];
       if (!file) return;
-      const generation = parseGeneration.current;
+      const generation = ++parseGeneration.current;
+      // 同じファイルを選び直せるよう先に空にする（File は読み込み後も有効）
+      e.target.value = '';
       const text = await file.text();
       // 読み込み中にクリア・再入力・モード切替があったら、読み終わった内容で上書きしない
       if (generation !== parseGeneration.current) return;
       await handleParse(text);
-      e.target.value = '';
     },
     [handleParse]
   );

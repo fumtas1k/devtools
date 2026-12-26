@@ -260,15 +260,6 @@ function BarcodeCard({ cardId, index, canRemove, onRemove, onSvgChange }: Barcod
           error={gtinError || undefined}
           hint={`${gtinInput.length} / 13 桁`}
           onSampleClick={() => handleGtinInput(sampleGtin)}
-          headerRight={
-            hasCardInput && (
-              <ClearButton
-                onClick={clearCard}
-                focusAfterClearId={inputId}
-                ariaLabel={`バーコード ${index + 1} をクリア`}
-              />
-            )
-          }
           mono
         />
 
@@ -397,6 +388,18 @@ function BarcodeCard({ cardId, index, canRemove, onRemove, onSvgChange }: Barcod
               </div>
             </div>
           </details>
+        )}
+
+        {/* カードの末尾に置く。見出し行はスマホ幅で「サンプルを入力」と並ぶと収まらず、
+            出たときに入力欄がずれるため（docs/decisions.md [208]） */}
+        {hasCardInput && (
+          <div className="flex justify-end">
+            <ClearButton
+              onClick={clearCard}
+              focusAfterClearId={inputId}
+              ariaLabel={`バーコード ${index + 1} をクリア`}
+            />
+          </div>
         )}
       </div>
     </div>

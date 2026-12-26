@@ -96,6 +96,12 @@ test.describe('クリアボタン', () => {
   test('CIDR計算機: 3 モードの入力をまとめて消す', async ({ browser }) => {
     await withProductionCsp(browser, '/tools/cidr-calculator', async (page) => {
       await expect(clearButton(page)).toHaveCount(0);
+      // 分割・重複検出にも入力してから、計算モードでクリアする
+      await page.getByRole('button', { name: '重複検出' }).click();
+      await page.getByLabel('CIDR 一覧（1 行 1 CIDR）').fill('10.0.0.0/8');
+      await page.getByRole('button', { name: '分割', exact: true }).click();
+      await page.getByLabel('分割先 prefix 長').fill('26');
+      await page.getByRole('button', { name: '計算', exact: true }).click();
       await page.getByLabel('CIDR', { exact: true }).fill('192.168.1.0/24');
       await expect(page.getByRole('region', { name: '計算結果' })).toBeVisible();
 
@@ -105,6 +111,12 @@ test.describe('クリアボタン', () => {
       await expect(input).toBeFocused();
       await expect(page.getByRole('region', { name: '計算結果' })).toHaveCount(0);
       await expect(clearButton(page)).toHaveCount(0);
+
+      // ほかのモードの入力も一緒に消えている
+      await page.getByRole('button', { name: '重複検出' }).click();
+      await expect(page.getByLabel('CIDR 一覧（1 行 1 CIDR）')).toHaveValue('');
+      await page.getByRole('button', { name: '分割', exact: true }).click();
+      await expect(page.getByLabel('分割先 prefix 長')).toHaveValue('');
     });
   });
 
