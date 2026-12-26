@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { createQrSvg, escapeXmlText, withQrPixelSize, type QrErrorLevel } from '@/utils/qrcode';
 import { InputField } from '@/components/ui/InputField';
+import { ClearButton } from '@/components/ui/ClearButton';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';
 import { DownloadButtonGroup } from '@/components/ui/DownloadButtonGroup';
 import { downloadSvgElement, downloadPngFromSvgContent } from '@/utils/download';
@@ -126,6 +127,9 @@ export function QrCodeGenerator() {
           rows={3}
           resize
           onSampleClick={() => setText('https://example.com')}
+          headerRight={
+            text && <ClearButton onClick={() => setText('')} focusAfterClearId="qr-text" />
+          }
         />
       </div>
 
