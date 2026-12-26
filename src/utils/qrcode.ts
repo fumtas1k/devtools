@@ -46,3 +46,26 @@ export function withQrPixelSize(svg: string, minSize = QR_PNG_MIN_SIZE): string 
   const size = units * scale;
   return svg.replace(/<svg\b/, `<svg width="${size}" height="${size}"`);
 }
+
+/**
+ * XML 1.0 の Char に入らない文字（タブ・改行・復帰以外の C0 制御文字、U+FFFE / U+FFFF、
+ * ペアになっていないサロゲート）。SVG に入れると XML として不正になり、
+ * 保存したファイルや image/svg+xml としての読み込みが失敗する（issue #1097）。
+ */
+const XML_INVALID_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]|[\uD800-\uDFFF]/gu;
+
+/**
+ * SVG の `<title>` などテキストノードに入れる文字列を XML として安全にする。
+ * XML で使えない文字を取り除いたうえで、HTML / XML の特殊文字を実体参照化する
+ * （入力に URL や `<` が入るため XSS の二次防衛線も兼ねる）。
+ * QR の図形は createQrSvg が元の入力から作るので、ここで文字を除いても内容は変わらない。
+ */
+export function escapeXmlText(text: string): string {
+  return text
+    .replace(XML_INVALID_CHARS, '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}

@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { test, expect } from '@playwright/test';
 import { applyProductionCsp, waitForReactHydration, withProductionCsp } from './helpers';
 import { decodeDownloadedQrPng } from './qr-png';
@@ -109,6 +110,35 @@ test.describe('QRコード生成（production CSP 適用）', () => {
       await expect(page.getByRole('alert').filter({ hasText: 'ダウンロードエラー' })).toHaveCount(
         0
       );
+    });
+  });
+
+  // issue #1097: SVG 保存は DOM をそのまま書き出す。<title> に XML で使えない制御文字が
+  // 残ると、保存したファイルが XML として不正になり開けない。
+  test('途中に制御文字を含む入力でもSVG保存したファイルがXMLとして読める（CSP 違反なし）', async ({
+    browser,
+  }) => {
+    await withProductionCsp(browser, '/tools/qr-code', async (page) => {
+      await page.getByLabel('テキスト / URL').fill('ab\u001bcd');
+      await expect(page.getByTestId('qr-code-container').locator('svg')).toBeVisible();
+
+      const downloadPromise = page.waitForEvent('download');
+      await page.getByRole('button', { name: 'SVGダウンロード' }).click();
+      const download = await downloadPromise;
+      expect(download.suggestedFilename()).toBe('qrcode.svg');
+      const path = await download.path();
+      expect(path, 'download path should be defined').toBeTruthy();
+
+      const svgText = await readFile(path!, 'utf8');
+      const parsed = await page.evaluate((text) => {
+        const doc = new DOMParser().parseFromString(text, 'image/svg+xml');
+        return {
+          error: doc.getElementsByTagName('parsererror').length > 0,
+          title: doc.getElementsByTagName('title')[0]?.textContent ?? null,
+        };
+      }, svgText);
+      expect(parsed.error).toBe(false);
+      expect(parsed.title).toBe('QRコード: abcd');
     });
   });
 

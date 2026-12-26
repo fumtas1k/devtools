@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { createQrSvg, withQrPixelSize, type QrErrorLevel } from '@/utils/qrcode';
+import { createQrSvg, escapeXmlText, withQrPixelSize, type QrErrorLevel } from '@/utils/qrcode';
 import { InputField } from '@/components/ui/InputField';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';
 import { DownloadButtonGroup } from '@/components/ui/DownloadButtonGroup';
@@ -14,17 +14,6 @@ const ERROR_LEVELS: { value: QrErrorLevel; label: string; desc: string }[] = [
   { value: 'H', label: 'H', desc: '30%' },
 ];
 
-// SVG `<title>` に埋め込む文字列は HTML 特殊文字を実体参照化する必要がある
-// (text が URL や `<` を含む可能性があるため XSS 二次防衛線も兼ねる)。
-function escapeXml(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
-}
-
 function generateQrSvg(text: string, errorLevel: QrErrorLevel): string | null {
   if (!text) return null;
   try {
@@ -33,7 +22,9 @@ function generateQrSvg(text: string, errorLevel: QrErrorLevel): string | null {
     // 注入する (issue #386)。`aria-label` は意図的に付けない: ARIA Accessible Name
     // and Description Computation 4.3.1 で aria-label があると `<title>` が name
     // 計算から除外され、URL 等の本文が読まれなくなる (PR #434 レビュー指摘)。
-    const title = `<title>QRコード: ${escapeXml(text)}</title>`;
+    // escapeXmlText は XML で使えない制御文字も除くので、SVG 保存したファイルも
+    // XML として読める (issue #1097)。
+    const title = `<title>QRコード: ${escapeXmlText(text)}</title>`;
     return svg.replace(/<svg([^>]*)>/, `<svg$1 role="img">${title}`);
   } catch {
     return null;
@@ -103,8 +94,7 @@ export function QrCodeGenerator() {
 
   // プレビューの描画サイズ（200px）ではなく viewBox の整数倍で書き出し、
   // モジュール境界を滲ませない（withQrPixelSize のコメント参照）。
-  // 表示用の svgHtml には入力全文の <title> が入り、XML で使えない制御文字が残ると
-  // image/svg+xml の読み込みが失敗するため、PNG は title を足す前の素の SVG から作る。
+  // PNG には読み上げ用の role / <title> が要らないので、title を足す前の素の SVG から作る。
   // 変換失敗は reject されるので ErrorMessage で通知する（JanCode / Gs1Databar と同じ pattern）。
   const handleDownloadPng = async () => {
     const value = text.trim();
