@@ -7,6 +7,7 @@ import {
   totp,
   verifyTotp,
   buildOtpauthUri,
+  parseOtpauthUri,
 } from '@/utils/totp-hotp';
 
 // RFC 4226 / 6238 テストベクタ用 secret（ASCII バイト列）
@@ -406,5 +407,115 @@ describe('buildOtpauthUri - 不正入力バリデーション（陽性対照）'
         period: 30,
       })
     ).toThrow();
+  });
+});
+
+// ─── parseOtpauthUri（#1085） ───────────────────────────────────────────────
+
+describe('parseOtpauthUri - 正常系', () => {
+  it('Key Uri Format の例（TOTP）を各設定値に分解する', () => {
+    const r = parseOtpauthUri(
+      'otpauth://totp/Example:alice@google.com?secret=JBSWY3DPEHPK3PXP&issuer=Example'
+    );
+    expect(r).toEqual({
+      type: 'totp',
+      issuer: 'Example',
+      account: 'alice@google.com',
+      secretBase32: 'JBSWY3DPEHPK3PXP',
+      algorithm: 'SHA-1',
+      digits: 6,
+      period: 30,
+    });
+  });
+
+  it('buildOtpauthUri の出力を読み戻すと元の値に戻る（TOTP）', () => {
+    const uri = buildOtpauthUri({
+      type: 'totp',
+      issuer: 'My Service',
+      account: 'user@example.com',
+      secretBase32: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
+      algorithm: 'SHA-512',
+      digits: 8,
+      period: 60,
+    });
+    expect(parseOtpauthUri(uri)).toEqual({
+      type: 'totp',
+      issuer: 'My Service',
+      account: 'user@example.com',
+      secretBase32: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
+      algorithm: 'SHA-512',
+      digits: 8,
+      period: 60,
+    });
+  });
+
+  it('buildOtpauthUri の出力を読み戻すと元の値に戻る（HOTP）', () => {
+    const uri = buildOtpauthUri({
+      type: 'hotp',
+      issuer: 'Corp',
+      account: 'bob',
+      secretBase32: 'JBSWY3DPEHPK3PXP',
+      algorithm: 'SHA-256',
+      digits: 7,
+      counter: 12345678901234567890n,
+    });
+    const r = parseOtpauthUri(uri);
+    expect(r.type).toBe('hotp');
+    expect(r.algorithm).toBe('SHA-256');
+    expect(r.digits).toBe(7);
+    expect(r.counter).toBe(12345678901234567890n);
+    expect(r.period).toBeUndefined();
+  });
+
+  it('issuer パラメータはラベルの発行者より優先する', () => {
+    const r = parseOtpauthUri('otpauth://totp/Old:alice?secret=JBSWY3DPEHPK3PXP&issuer=New');
+    expect(r.issuer).toBe('New');
+    expect(r.account).toBe('alice');
+  });
+
+  it('issuer パラメータが無ければラベルの発行者を使い、コロン後の空白は除く', () => {
+    const r = parseOtpauthUri(
+      'otpauth://totp/ACME%20Co:%20john@example.com?secret=JBSWY3DPEHPK3PXP'
+    );
+    expect(r.issuer).toBe('ACME Co');
+    expect(r.account).toBe('john@example.com');
+  });
+
+  it('ラベルがアカウントだけでも読める（発行者は空）', () => {
+    const r = parseOtpauthUri('otpauth://totp/alice?secret=JBSWY3DPEHPK3PXP');
+    expect(r.issuer).toBe('');
+    expect(r.account).toBe('alice');
+  });
+
+  it('スキーム・種別・algorithm の大文字小文字と、secret の小文字・空白・padding を許容する', () => {
+    const r = parseOtpauthUri(
+      '  OTPAUTH://TOTP/x:y?secret=jbsw%20y3dp%20ehpk%203pxp%3D%3D&algorithm=sha256  '
+    );
+    expect(r.type).toBe('totp');
+    expect(r.secretBase32).toBe('JBSWY3DPEHPK3PXP');
+    expect(r.algorithm).toBe('SHA-256');
+  });
+});
+
+describe('parseOtpauthUri - 不正入力（陽性対照）', () => {
+  it.each([
+    ['https://example.com/?secret=JBSWY3DPEHPK3PXP', 'otpauth://'],
+    ['otpauth://steam/x?secret=JBSWY3DPEHPK3PXP', 'otpauth://'],
+    ['otpauth://totp/x?issuer=a', 'secret'],
+    ['otpauth://totp/x?secret=JBSWY3DP!', 'Base32'],
+    ['otpauth://totp/%E0%A4%A?secret=JBSWY3DPEHPK3PXP', 'URL エンコード'],
+    ['otpauth://totp/x?secret=JBSWY3DPEHPK3PXP&issuer=a:b', 'コロン'],
+    ['otpauth://totp/x?secret=JBSWY3DPEHPK3PXP&algorithm=MD5', 'algorithm=MD5'],
+    ['otpauth://totp/x?secret=JBSWY3DPEHPK3PXP&digits=10', 'digits=10'],
+    ['otpauth://totp/x?secret=JBSWY3DPEHPK3PXP&period=45', 'period=45'],
+    ['otpauth://hotp/x?secret=JBSWY3DPEHPK3PXP', 'counter'],
+    ['otpauth://hotp/x?secret=JBSWY3DPEHPK3PXP&counter=-1', 'counter'],
+  ])('%s は「%s」を含むエラーで throw する', (uri, message) => {
+    expect(() => parseOtpauthUri(uri)).toThrow(message);
+  });
+
+  // 非対応値を黙ってデフォルトに丸めると、認証側とコードが合わない原因が分からなくなる。
+  it('非対応の period を 30 秒に丸めない', () => {
+    expect(() => parseOtpauthUri('otpauth://totp/x?secret=JBSWY3DPEHPK3PXP&period=90')).toThrow();
   });
 });
