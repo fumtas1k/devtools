@@ -282,6 +282,63 @@ test.describe('TOTP/HOTP ジェネレータ（production CSP 適用）', () => {
     });
   });
 
+  test('otpauth:// URI を読み込むと各欄に反映される（CSP 違反なし）', async ({ browser }) => {
+    await withProductionCsp(browser, '/tools/totp-hotp', async (page) => {
+      const importInput = page.getByLabel('otpauth:// URI から読み込む（任意）');
+      await importInput.fill(
+        'otpauth://totp/MyService:alice@example.com?secret=JBSWY3DPEHPK3PXP&issuer=MyService&digits=8&period=60'
+      );
+      await page.getByRole('button', { name: '読み込む' }).click();
+
+      await expect(page.getByLabel('Base32 シークレット')).toHaveValue('JBSWY3DPEHPK3PXP');
+      await expect(page.getByLabel('発行者名')).toHaveValue('MyService');
+      await expect(page.getByLabel('アカウント')).toHaveValue('alice@example.com');
+      await expect(page.getByRole('button', { name: '8桁' })).toHaveAttribute(
+        'aria-pressed',
+        'true'
+      );
+      await expect(page.getByRole('button', { name: '60秒' })).toHaveAttribute(
+        'aria-pressed',
+        'true'
+      );
+      // secret を含む URI は入力欄に残さない
+      await expect(importInput).toHaveValue('');
+      await expect(page.getByLabel('otpauth URI')).toHaveValue(
+        /^otpauth:\/\/totp\/MyService%3Aalice%40example\.com\?secret=JBSWY3DPEHPK3PXP&.*digits=8&period=60$/
+      );
+    });
+  });
+
+  test('非対応の値を含む URI はエラーになり、各欄を変えない（陽性対照・CSP 違反なし）', async ({
+    browser,
+  }) => {
+    await withProductionCsp(browser, '/tools/totp-hotp', async (page) => {
+      await page
+        .getByLabel('otpauth:// URI から読み込む（任意）')
+        .fill('otpauth://totp/x?secret=JBSWY3DPEHPK3PXP&digits=10');
+      await page.getByRole('button', { name: '読み込む' }).click();
+      await expect(page.getByRole('alert')).toContainText('digits=10');
+      await expect(page.getByLabel('Base32 シークレット')).toHaveValue(RFC_SECRET_BASE32);
+    });
+  });
+
+  test('QR コードは押したときだけ表示される（CSP 違反なし）', async ({ browser }) => {
+    await withProductionCsp(browser, '/tools/totp-hotp', async (page) => {
+      await page.getByLabel('発行者名').fill('MyService');
+      await page.getByLabel('アカウント').fill('alice@example.com');
+      await expect(page.getByLabel('otpauth URI')).not.toHaveValue('');
+
+      const qr = page.getByTestId('totp-qr-container').locator('svg');
+      await expect(qr).toHaveCount(0);
+
+      await page.getByRole('button', { name: 'QR コードを表示' }).click();
+      await expect(page.getByRole('img', { name: 'otpauth URI の QR コード' })).toBeVisible();
+
+      await page.getByRole('button', { name: 'QR コードを隠す' }).click();
+      await expect(qr).toHaveCount(0);
+    });
+  });
+
   test('クリアボタンでシークレット入力が消える（CSP 違反なし）', async ({ browser }) => {
     await withProductionCsp(browser, '/tools/totp-hotp', async (page) => {
       const secretInput = page.getByLabel('Base32 シークレット');

@@ -182,3 +182,111 @@ export function buildOtpauthUri(opts: {
 
   return `otpauth://${opts.type}/${label}?${paramParts.join('&')}`;
 }
+
+/** parseOtpauthUri の結果。UI の各欄にそのまま反映できる形にそろえる。 */
+export type ParsedOtpauthUri = {
+  type: 'totp' | 'hotp';
+  issuer: string;
+  account: string;
+  /** 大文字化し、padding と空白を取り除いた Base32。 */
+  secretBase32: string;
+  algorithm: HashAlgo;
+  digits: Digits;
+  /** TOTP のときだけ入る。 */
+  period?: Period;
+  /** HOTP のときだけ入る。 */
+  counter?: bigint;
+};
+
+const OTPAUTH_URI_PATTERN = /^otpauth:\/\/(totp|hotp)\/([^?#]*)(?:\?([^#]*))?(?:#.*)?$/i;
+
+/** 失敗時に null を返す decodeURIComponent（戻り値を使う形にして minifier に消させない。common.md 9.3）。 */
+function safeDecodeURIComponent(s: string): string | null {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * otpauth:// URI（Google Authenticator の Key Uri Format）を読み、各設定値に分解する。
+ * 本ツールが扱えない値（SHA-1/256/512 以外、6〜8 桁以外、30/60 秒以外）は黙って丸めず throw する。
+ * 丸めると認証側とコードが一致しない原因を利用者が特定しづらいため。
+ * 失敗時のメッセージはそのまま UI に出すので日本語で書く。
+ */
+export function parseOtpauthUri(input: string): ParsedOtpauthUri {
+  const m = input.trim().match(OTPAUTH_URI_PATTERN);
+  if (!m) {
+    throw new Error('otpauth://totp/… または otpauth://hotp/… の形式で入力してください');
+  }
+  const type = m[1].toLowerCase() as 'totp' | 'hotp';
+
+  const label = safeDecodeURIComponent(m[2]);
+  if (label === null) throw new Error('ラベル部分の URL エンコードが不正です');
+  // ラベルは「発行者:アカウント」または「アカウント」。コロンの後の空白は仕様上許される。
+  const colon = label.indexOf(':');
+  const labelIssuer = colon >= 0 ? label.slice(0, colon).trim() : '';
+  const account = (colon >= 0 ? label.slice(colon + 1) : label).trim();
+
+  // URLSearchParams は '+' を空白として読む。Key Uri Format の空白は %20 だが、
+  // '+' で空白を表す実装もあるため、その解釈に合わせる。
+  const params = new URLSearchParams(m[3] ?? '');
+
+  const rawSecret = params.get('secret');
+  if (!rawSecret) throw new Error('secret パラメータがありません');
+  // 一部の発行元は小文字や 4 文字区切りの空白入りで出すので、正規化してから検証する。
+  const secretBase32 = rawSecret.replace(/\s+/g, '').replace(/=+$/, '').toUpperCase();
+  let secretBytes: Uint8Array;
+  try {
+    secretBytes = base32Decode(secretBase32);
+  } catch {
+    throw new Error('secret が有効な Base32 ではありません');
+  }
+  if (secretBytes.length === 0) throw new Error('secret パラメータがありません');
+
+  // issuer パラメータがあればラベルの発行者より優先する（Key Uri Format の推奨）。
+  const issuer = params.get('issuer')?.trim() || labelIssuer;
+  if (issuer.includes(':')) throw new Error('発行者名にコロンは使用できません');
+
+  const rawAlgorithm = (params.get('algorithm') ?? 'SHA1').toUpperCase().replace('-', '');
+  const algorithmMap: Record<string, HashAlgo> = {
+    SHA1: 'SHA-1',
+    SHA256: 'SHA-256',
+    SHA512: 'SHA-512',
+  };
+  const algorithm = algorithmMap[rawAlgorithm];
+  if (!algorithm) {
+    throw new Error(`algorithm=${rawAlgorithm} には対応していません（SHA1 / SHA256 / SHA512）`);
+  }
+
+  const rawDigits = params.get('digits') ?? '6';
+  if (!/^[678]$/.test(rawDigits)) {
+    throw new Error(`digits=${rawDigits} には対応していません（6 / 7 / 8）`);
+  }
+  const digits = Number(rawDigits) as Digits;
+
+  if (type === 'totp') {
+    const rawPeriod = params.get('period') ?? '30';
+    if (rawPeriod !== '30' && rawPeriod !== '60') {
+      throw new Error(`period=${rawPeriod} には対応していません（30 / 60）`);
+    }
+    return {
+      type,
+      issuer,
+      account,
+      secretBase32,
+      algorithm,
+      digits,
+      period: Number(rawPeriod) as Period,
+    };
+  }
+
+  // HOTP の counter は Key Uri Format で必須。0 で補うと認証側とずれても気付けないため throw する。
+  const rawCounter = params.get('counter');
+  if (rawCounter === null) throw new Error('HOTP の URI には counter パラメータが必要です');
+  if (!/^\d+$/.test(rawCounter)) {
+    throw new Error('counter は 0 以上の整数である必要があります');
+  }
+  return { type, issuer, account, secretBase32, algorithm, digits, counter: BigInt(rawCounter) };
+}
