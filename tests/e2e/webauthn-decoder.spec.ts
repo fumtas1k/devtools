@@ -18,7 +18,12 @@ test('合成登録・認証レスポンスと RP ID を解析する', async ({ p
   await expect(result).toContainText('UV（ユーザー検証）: あり');
   await expect(result).toContainText('BE（バックアップ可能）: あり');
   await expect(result).toContainText('BS（バックアップ済み）: あり');
-  await expect(result).toContainText('一致');
+  await expect(result).toContainText('none');
+  await expect(result).toContainText('c3ludGhldGljLWNoYWxsZW5nZS0wMTIzNDU2Nzg5YWI');
+  await expect(result).toContainText('wMHCw8TFxsfIycrLzM3Ozw');
+  await expect(result).toContainText('00112233-4455-6677-8899-aabbccddeeff');
+  await expect(result).toContainText('ES256（COSE -7）・EC2・P-256');
+  await expect(result.getByText('一致', { exact: true })).toBeVisible();
   await page.getByLabel('想定 RP ID（任意）').fill('other.test');
   await page.getByRole('button', { name: '解析する' }).click();
   await expect(result).toContainText('不一致');
@@ -27,7 +32,30 @@ test('合成登録・認証レスポンスと RP ID を解析する', async ({ p
   await page.getByLabel('想定 RP ID（任意）').fill('other.test');
   await page.getByRole('button', { name: '解析する' }).click();
   await expect(result).toContainText('webauthn.get');
-  await expect(result).toContainText('不一致');
+  await expect(result).toContainText('credential ID（レスポンスの id）');
+  await expect(result).not.toContainText('AAGUID');
+  await expect(result.getByText('不一致', { exact: true })).toBeVisible();
+});
+
+test('解析結果をテキストでコピーし、クリアで入力と結果を消す', async ({ page }) => {
+  const inputs = page.getByRole('group', { name: '解析するレスポンスとRP ID' });
+  const result = page.getByRole('region', { name: '解析結果' });
+  await expect(page.getByRole('button', { name: 'クリア' })).toHaveCount(0);
+  await inputs.getByRole('button', { name: '登録の合成サンプル' }).click();
+  await page.getByRole('button', { name: '解析する' }).click();
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await result.getByRole('button', { name: '解析結果をコピー' }).click();
+  await expect
+    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+    .toContain('AAGUID: 00112233-4455-6677-8899-aabbccddeeff\n公開鍵の方式: ES256（COSE -7）');
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toContain('RP ID 照合: 一致');
+  expect(copied).toContain('BS（バックアップ済み）: あり');
+  await page.getByRole('button', { name: 'クリア' }).click();
+  await expect(inputs.getByLabel('レスポンス JSON（必須）')).toHaveValue('');
+  await expect(inputs.getByLabel('想定 RP ID（任意）')).toHaveValue('');
+  await expect(result).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'クリア' })).toHaveCount(0);
 });
 
 test('スマホではレスポンスのラベル直下にサンプル2つをまとめる', async ({ page }) => {
