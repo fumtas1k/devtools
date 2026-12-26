@@ -11,7 +11,7 @@ const tool = tools.find((item) => item.slug === 'hash-calculator')!;
   <HashCalculator client:load />
   <ToolInfoSection>
     <p class="tool-info-body">
-      5種類のハッシュを一度に計算します。配布元が公開した方式と同じ結果を照らし合わせて、ファイルの内容を確認できます。
+      5種類のハッシュを一度に計算します。配布元が公開した値を「期待するハッシュ値」に貼り付けると、桁数から方式を判断して一致するかを表示します。
     </p>
     <p class="tool-info-body">
       計算はブラウザ内で行い、入力・結果の送信や保存はしません。これらのハッシュ方式をそのままパスワードの保存には使えません。
