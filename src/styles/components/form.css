@@ -77,4 +77,15 @@
       box-shadow: 0 0 0 3px var(--color-primary);
     }
   }
+
+  /* TextFileDropZone: ファイルをドラッグしている間だけ、ドロップ先を破線で示す。
+     外側に余白を取って入力欄の枠やフォーカスリングと重ならないようにする。 */
+  .file-drop-zone {
+    border-radius: var(--radius-lg);
+  }
+  .file-drop-zone.is-drag-over {
+    outline: 2px dashed var(--color-primary);
+    outline-offset: 4px;
+    background: var(--color-bg-subtle);
+  }
 }
