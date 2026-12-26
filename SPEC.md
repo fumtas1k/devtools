@@ -1374,7 +1374,7 @@ SQL のプレースホルダにJSON形式のパラメータを埋め込み、人
 - メールアドレス: ローマ字姓名ベースのローカル部 + RFC 2606 予約ドメイン（`example.com` / `example.jp` / `example.net` / `example.org`）。
 - 一意化オプション（`unique`）: メールはローカル部への連番付与（`sato1@example.com` など）で必ず一意化。固定電話は市外局番を保持したまま加入者番号のみ再生成（住所整合を維持）。携帯は `pickMobile()` で再生成（非実在帯を維持）。氏名・フリガナは辞書規模（姓 30 × 名 40 ≒ 1,200 通り）の制約から一意化対象外。
 
-**シリアライズ（`src/utils/dummy-personal-data/serialize.ts`）:** CSV は `papaparse`（既存再利用）で生成し UTF-8 BOM（`﻿`）付加で Excel 互換。各セルに `escapeCsvFormula`（`@/utils/json-csv` 既存）で CSV 数式インジェクション対策。JSON は選択フィールドを日本語ラベルキーに変換して出力。連番列オプション（`withSeqId`）が ON の場合、CSV/JSON 先頭に `No.`（1 始まり）を付与（JSON は数値型）。
+**シリアライズ（`src/utils/dummy-personal-data/serialize.ts`）:** CSV は `papaparse`（既存再利用）で生成し UTF-8 BOM（U+FEFF、`withUtf8Bom`）付加で Excel 互換。各セルに `escapeCsvFormula`（`@/utils/json-csv` 既存）で CSV 数式インジェクション対策。JSON は選択フィールドを日本語ラベルキーに変換して出力。連番列オプション（`withSeqId`）が ON の場合、CSV/JSON 先頭に `No.`（1 始まり）を付与（JSON は数値型）。
 
 **UI 構成（反映タイミングの統一・issue #737）:** トグル類を 2 セクションに分離する。「生成条件」（出力する人数・年齢範囲・氏名の区切り・一意化）は変更しても「生成」を押し直すまでプレビューに反映されない。「出力の見せ方」（出力する項目・連番ID列）はプレビューに即時反映される。生成後に生成条件を変更すると、生成ボタン近傍の `aria-live` 領域に「生成条件が変更されました。再生成してください」を表示する（生成条件署名 `generationSignature` の一致判定で stale を検知）。
 

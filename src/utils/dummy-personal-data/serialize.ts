@@ -1,5 +1,5 @@
 import Papa from 'papaparse';
-import { escapeCsvFormula } from '@/utils/json-csv';
+import { escapeCsvFormula, withUtf8Bom } from '@/utils/json-csv';
 import { FIELD_DEFS } from './types';
 import type { PersonRecord, FieldKey } from './types';
 
@@ -30,7 +30,7 @@ export function toCsv(records: PersonRecord[], fields: FieldKey[], withSeqId = f
     return o;
   });
   const csv = Papa.unparse(rows, { columns });
-  return '﻿' + csv;
+  return withUtf8Bom(csv);
 }
 
 /** JSON 文字列（整形）。withSeqId 時は No. を数値で先頭キーに付与 */
