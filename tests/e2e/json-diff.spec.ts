@@ -98,14 +98,16 @@ test('JSON全文のスクロール領域にキーボードでフォーカスす�
 }) => {
   await withProductionCsp(browser, '/tools/json-diff', async (page) => {
     await page.getByRole('button', { name: '両方にサンプルを入力' }).click();
-    // キーボードで比較し、直前の操作をキーボードにする（:focus-visible の条件）
-    await page.getByLabel('変更後のJSON').press('Control+Enter');
+    await page.getByRole('button', { name: '比較する' }).click();
     const full = page.getByRole('region', { name: 'JSON全文' });
     for (const name of ['変更前の全文', '変更後の全文']) {
       const viewer = full.getByRole('region', { name }).locator('pre');
       // フォーカス前はリングがない（修正前のブラウザ既定のリングとは、下の solid / -4px で区別する）
       await expect(viewer).toHaveCSS('outline-style', 'none');
+      // focus() だけでは :focus-visible にならないことがあるので、Tab で入り直す（link-styles.spec と同じ）
       await viewer.focus();
+      await page.keyboard.press('Shift+Tab');
+      await page.keyboard.press('Tab');
       await expect(viewer).toBeFocused();
       // focus-inset（docs/decisions.md の focus-inset の決定）: offset -4px の outline と内側の黄
       await expect(viewer).toHaveCSS('outline-style', 'solid');
