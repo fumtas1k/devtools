@@ -121,3 +121,49 @@ test('計算途中でクリアしても古い結果を復活させず、再計�
     await expectResults(page, 'new input');
   });
 });
+
+test('期待するハッシュ値を桁数で方式を判断して照合し、一致・不一致を読み上げる', async ({
+  browser,
+}) => {
+  await withProductionCsp(browser, '/tools/hash-calculator', async (page) => {
+    const sha256 = createHash('sha256').update('abc').digest('hex');
+    const md5 = createHash('md5').update('abc').digest('hex');
+    const expected = page.getByRole('textbox', { name: '期待するハッシュ値（任意）' });
+    const verdict = page.locator('[role="status"][aria-atomic="true"]');
+    await page.getByRole('textbox', { name: 'テキスト' }).fill('abc');
+    await expected.fill(`  ${sha256.slice(0, 32).toUpperCase()} ${sha256.slice(32)}  `);
+    await expect(page.getByText('SHA-256の値として照合します。')).toBeVisible();
+    await expect(verdict).toHaveText('');
+    await page.getByRole('button', { name: 'ハッシュを生成' }).click();
+    await expect(verdict).toHaveText(/SHA-256の計算結果と一致しました。/);
+    const sha256Term = page.getByRole('term').filter({ hasText: 'SHA-256' });
+    await expect(sha256Term).toHaveText(/^SHA-256\s*一致$/);
+
+    await expected.fill(`${sha256.slice(0, -1)}0`);
+    await expect(verdict).toHaveText(/SHA-256の計算結果と一致しません。/);
+    await expect(sha256Term).toHaveText(/^SHA-256\s*不一致$/);
+
+    await expected.fill(md5);
+    await expect(verdict).toHaveText(/MD5の計算結果と一致しました。.*SHA-256以上/);
+    await expect(sha256Term).toHaveText('SHA-256');
+    await expect(page.getByRole('term').filter({ hasText: 'MD5' })).toHaveText(/^MD5\s*一致$/);
+
+    await expected.fill(`${sha256}  abc.txt`);
+    await expect(verdict).toHaveText(/SHA-256の計算結果と一致しました。/);
+
+    await expected.fill(`sha256:${sha256}`);
+    await expect(page.getByRole('alert')).toHaveText(/16進数（0〜9、a〜f）以外/);
+    await expect(expected).toHaveAttribute('aria-invalid', 'true');
+    await expect(verdict).toHaveText('');
+
+    await expected.fill('0'.repeat(50));
+    await expect(page.getByText('50桁の値は照合できません。')).toBeVisible();
+
+    await expected.fill(md5);
+    await page.getByRole('button', { name: 'ファイル', exact: true }).click();
+    await expect(expected).toHaveValue(md5);
+    await expect(verdict).toHaveText('');
+    await page.getByRole('button', { name: 'クリア' }).click();
+    await expect(expected).toHaveValue('');
+  });
+});
