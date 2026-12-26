@@ -94,6 +94,24 @@ test.describe('QRコード生成（production CSP 適用）', () => {
     });
   });
 
+  // 表示用 SVG の <title> には入力全文が入る。XML で使えない制御文字 (ESC) が途中にあっても、
+  // PNG は title の無い素の SVG から作るので保存できる（title 入りから作ると読み込み失敗になる）。
+  test('途中に制御文字を含む入力でもPNGを保存できる（CSP 違反なし）', async ({ browser }) => {
+    await withProductionCsp(browser, '/tools/qr-code', async (page) => {
+      await page.getByLabel('テキスト / URL').fill('ab\u001bcd');
+      await expect(page.getByTestId('qr-code-container').locator('svg')).toBeVisible();
+
+      const downloadPromise = page.waitForEvent('download');
+      await page.getByRole('button', { name: 'PNGダウンロード' }).click();
+      const path = await (await downloadPromise).path();
+      expect(path, 'download path should be defined').toBeTruthy();
+      expect((await decodeDownloadedQrPng(page, path!)).text).toBe('ab\u001bcd');
+      await expect(page.getByRole('alert').filter({ hasText: 'ダウンロードエラー' })).toHaveCount(
+        0
+      );
+    });
+  });
+
   // PNG 変換失敗 (Image onerror) が握りつぶされず role="alert" で通知される陽性対照。
   // JanCode の JAN-13 と同じ手順。
   test('PNGダウンロード失敗時に role="alert" でエラー表示される（CSP 違反なし）', async ({

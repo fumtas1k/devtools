@@ -100,12 +100,18 @@ export function QrCodeGenerator() {
 
   // プレビューの描画サイズ（200px）ではなく viewBox の整数倍で書き出し、
   // モジュール境界を滲ませない（withQrPixelSize のコメント参照）。
+  // 表示用の svgHtml には入力全文の <title> が入り、XML で使えない制御文字が残ると
+  // image/svg+xml の読み込みが失敗するため、PNG は title を足す前の素の SVG から作る。
   // 変換失敗は reject されるので ErrorMessage で通知する（JanCode / Gs1Databar と同じ pattern）。
   const handleDownloadPng = async () => {
-    if (!svgHtml) return;
+    const value = text.trim();
+    if (!value) return;
     setDownloadError('');
     try {
-      await downloadPngFromSvgContent(withQrPixelSize(svgHtml), 'qrcode.png');
+      await downloadPngFromSvgContent(
+        withQrPixelSize(createQrSvg(value, errorLevel)),
+        'qrcode.png'
+      );
     } catch (e) {
       setDownloadError(getErrorMessage(e, 'PNG ダウンロードに失敗しました'));
     }
