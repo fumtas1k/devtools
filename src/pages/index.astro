@@ -205,9 +205,13 @@ const jsonLd = {
     color: var(--color-muted);
     border-color: transparent;
   }
-  .tab-btn[aria-selected='false']:hover {
-    color: var(--color-primary);
-    border-color: var(--color-primary);
+  /* タッチ端末はタップした要素に :hover が残り、スワイプで選択が移っても旧タブに下線が出るため、
+     hover できる端末に限る */
+  @media (hover: hover) {
+    .tab-btn[aria-selected='false']:hover {
+      color: var(--color-primary);
+      border-color: var(--color-primary);
+    }
   }
 
   /* type="search" のブラウザ既定クリアボタンは独自の #search-clear と二重になるため隠す */
