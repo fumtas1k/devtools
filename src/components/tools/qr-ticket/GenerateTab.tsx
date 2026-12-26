@@ -340,8 +340,12 @@ export function GenerateTab({ keyPair, generation }: GenerateTabProps) {
             )}
             <div className="gap-4 qr-result-grid">
               {generatedQrs.map((qr) => (
+                // 各カードのダウンロードボタンは名前が同じなので、どのチケットのものかを
+                // グループ名で支援技術に伝える。
                 <div
                   key={qr._key}
+                  role="group"
+                  aria-label={`チケット ${qr.ticket.t}`}
                   className="flex flex-col items-center gap-2 rounded-lg p-3 border border-default bg-surface"
                 >
                   <div

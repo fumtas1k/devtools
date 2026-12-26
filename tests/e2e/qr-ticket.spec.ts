@@ -149,7 +149,11 @@ test.describe('QRチケット（production CSP 適用）', () => {
       await expect(page.getByText(/生成結果（\d+件）/)).toBeVisible({ timeout: 15000 });
 
       const downloadPromise = page.waitForEvent('download');
-      await page.getByRole('button', { name: 'PNGダウンロード' }).first().click();
+      // カードごとのボタンは名前が同じなので、チケットIDのグループ名で特定できることも確かめる。
+      await page
+        .getByRole('group', { name: 'チケット T-00001' })
+        .getByRole('button', { name: 'PNGダウンロード' })
+        .click();
       const download = await downloadPromise;
       expect(download.suggestedFilename()).toBe('ticket-T-00001.png');
       const path = await download.path();

@@ -51,9 +51,12 @@ export function QrCodeGenerator() {
   // 1 度だけ更新することで SR の「QRコード QRコード ...」連呼を防ぐ (issue #435)。
   const [announcement, setAnnouncement] = useState('');
   const containerRef = useRef<HTMLDivElement>(null);
+  // 表示中の QR の世代。PNG 変換を待つ間に入力が変わったら、古い変換の失敗は表示しない。
+  const qrVersionRef = useRef(0);
 
   // 入力や誤り訂正レベルが変われば前回のダウンロードエラーは無関係になるので消す。
   useEffect(() => {
+    qrVersionRef.current += 1;
     setDownloadError('');
   }, [svgHtml]);
 
@@ -106,6 +109,7 @@ export function QrCodeGenerator() {
   const handleDownloadPng = async () => {
     const value = text.trim();
     if (!value) return;
+    const version = qrVersionRef.current;
     setDownloadError('');
     try {
       await downloadPngFromSvgContent(
@@ -113,6 +117,7 @@ export function QrCodeGenerator() {
         'qrcode.png'
       );
     } catch (e) {
+      if (version !== qrVersionRef.current) return;
       setDownloadError(getErrorMessage(e, 'PNG ダウンロードに失敗しました'));
     }
   };

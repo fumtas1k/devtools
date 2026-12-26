@@ -325,6 +325,37 @@ describe('useTicketGeneration — downloadPngQr', () => {
     expect(result.current.downloadError).toBe('');
   });
 
+  it('PNG 変換を待つ間に再生成されたら、古い変換の失敗は表示しない', async () => {
+    const { downloadPngFromSvgContent } = await import('@/utils/download');
+    let rejectPng: (e: Error) => void = () => {};
+    vi.mocked(downloadPngFromSvgContent).mockImplementationOnce(
+      () =>
+        new Promise<void>((_, reject) => {
+          rejectPng = reject;
+        })
+    );
+
+    const { result } = renderHook(() => useTicketGeneration({ cryptoKeyPair: mockCryptoKeyPair }));
+    act(() => {
+      result.current.setEventId('event-test');
+      result.current.setExpiry('2099-12-31T23:59');
+    });
+
+    let pending: Promise<void> = Promise.resolve();
+    act(() => {
+      pending = result.current.downloadPngQr(pngQr);
+    });
+    await act(async () => {
+      await result.current.generate();
+    });
+    await act(async () => {
+      rejectPng(new Error('PNG への変換に失敗しました'));
+      await pending;
+    });
+
+    expect(result.current.downloadError).toBe('');
+  });
+
   it('viewBox の無い SVG では変換を呼ばずに downloadError をセットする', async () => {
     const { downloadPngFromSvgContent } = await import('@/utils/download');
 

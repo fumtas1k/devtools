@@ -60,6 +60,8 @@ export function useTicketGeneration({
   const [zipping, setZipping] = useState(false);
   const [zipError, setZipError] = useState('');
   const [downloadError, setDownloadError] = useState('');
+  // 生成結果の世代。PNG 変換を待つ間に再生成されたら、古い変換の失敗は表示しない。
+  const generationRef = useRef(0);
 
   const addTicket = useCallback(() => {
     if (tickets.length >= MAX_TICKETS) return;
@@ -181,6 +183,7 @@ export function useTicketGeneration({
         results.push({ _key: row._key, ticket: signed, svg, qrString });
       }
       setGeneratedQrs(results);
+      generationRef.current += 1;
       setDownloadError('');
     } catch {
       setGenerateError('QRコードの生成中にエラーが発生しました');
@@ -204,9 +207,11 @@ export function useTicketGeneration({
   const downloadPngQr = useCallback(async (qr: GeneratedQr) => {
     setDownloadError('');
     const safeName = sanitizeFilename(`ticket-${qr.ticket.t}.png`, ['png']);
+    const generation = generationRef.current;
     try {
       await downloadPngFromSvgContent(withQrPixelSize(qr.svg), safeName);
     } catch (e) {
+      if (generation !== generationRef.current) return;
       setDownloadError(getErrorMessage(e, 'PNG ダウンロードに失敗しました'));
     }
   }, []);
