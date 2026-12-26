@@ -6223,7 +6223,8 @@ JWT デコーダー（閲覧・検証側）の対として、テスト用トー�
 - **背景**: 個別の a11y E2E（ラベル・live region・フォーカス・タップ領域）は機能ごとにあるが、ページの追加やスタイル変更で起きるラベル漏れ・ARIA の誤用・コントラスト不足を全ページで機械的に拾う仕組みがなかった（Issue #1091）。共通の UI 改善（#1087〜#1090）で多くのツールを触る前に入れておく。
 - **決定**: `@axe-core/playwright`（axe-core のメンテナである Deque の公式パッケージ、MPL-2.0）を devDependency に足し、`tests/e2e/axe-a11y.spec.ts` で全ツール・トップ・about・privacy・404 を PC（既定の viewport）とスマホ（390×844）の初期表示で検査する。本番 CSP をかけた状態（`withProductionCsp`）で、hydration 後に `analyze()` する。
 - **対象ルール**: WCAG 2.0 / 2.1 / 2.2 の A・AA のタグ（`wcag2a` / `wcag2aa` / `wcag21a` / `wcag21aa` / `wcag22aa`）。axe の best-practice（landmark の重複など WCAG の達成基準でないもの）は誤検知の判断が割れるため含めない。違反は除外設定で黙らせず直す。除外が要るときはここに理由を足す。
+- **除外**: コントラスト表（contrast-matrix）の各セルの見本（`[data-cell-preview]`）だけ外す。入力された色の組み合わせがどう見えるかを示すのが目的で、コントラストが足りない組み合わせも見本として出す必要がある。比率と AA / AAA の判定は同じセルに文字で出している。
 - **陽性対照**: 実ページにラベルのない入力欄と、Constructable Stylesheet で薄い灰色にした文字を差し込み、同じ検査関数が `label` / `color-contrast` を返すことを確かめる（test-gates）。
 - **検査しないもの**: 入力後・結果表示後の状態と、hydration 後に非同期で描画される要素（QR・図・TOTP のコードなど）。ツールごとの操作や待ち方が要るため、必要になったら各ツールの spec で足す。axe が判定できなかった `incomplete`（重なりや背景画像で背景色が決まらないコントラストなど）は合否に使わず、レポートの注記（`axe-incomplete`）に出す。
-- **影響**: 本番バンドルには入らない（E2E だけで読み込む）。CI の E2E は 88 件増える。
-- **導入時に直した違反**: 文字数カウントの SNS 上限バーと TOTP の残り時間バー（`ProgressBar`）に accessible name がなかった（`aria-progressbar-name`）。`ProgressBar` は `aria-label` か `aria-labelledby` のどちらかを型で必須にした。
+- **影響**: 本番バンドルには入らない（E2E だけで読み込む）。CI の E2E は 88 件増える。初回の CI では e2e ジョブが約 6 分 24 秒で、直前の develop（約 6 分 22 秒）とほぼ変わらなかった（4 並列で 1 件 2〜4 秒）。
+- **導入時に直した違反**: 文字数カウントの SNS 上限バーと TOTP の残り時間バー（`ProgressBar`）に accessible name がなかった（`aria-progressbar-name`）。`ProgressBar` は `aria-label` か `aria-labelledby` のどちらかを型で必須にした。正規表現ビジュアライザのフラグのチップは、文字トークンとラベルが連結されて可視テキストが「uUnicode」になり、読み上げ名「u: Unicode」に含まれなかった（`label-content-name-mismatch`、WCAG 2.5.3）。`ToggleChips` で両者の間に空白を入れた（inline-flex なので見た目は変わらない）。

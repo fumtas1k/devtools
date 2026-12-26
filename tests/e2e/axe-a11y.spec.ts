@@ -32,6 +32,15 @@ const STATIC_PAGES = [
   { name: '404', path: '/this-path-does-not-exist-axe' },
 ];
 
+/**
+ * 検査から外す要素（ツール slug → セレクタ）。足すときは理由を書き、docs/decisions.md [207] にも記録する。
+ * - contrast-matrix: 各セルの「サンプル」は、入力された色の組み合わせがどう見えるかを示す見本で、
+ *   コントラストが足りない組み合わせを見せること自体が目的。比率と AA / AAA の判定は同じセルに文字で出している
+ */
+const EXCLUDES: Record<string, string[]> = {
+  'contrast-matrix': ['[data-cell-preview]'],
+};
+
 const VIEWPORTS = [
   { name: 'PC', contextOptions: undefined },
   { name: 'スマホ', contextOptions: { viewport: { width: 390, height: 844 }, hasTouch: true } },
@@ -42,8 +51,10 @@ function formatTarget(target: readonly (string | readonly string[])[]): string {
   return target.map((t) => (Array.isArray(t) ? t.join(' >>> ') : t)).join(' ');
 }
 
-async function runAxe(page: Page) {
-  const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
+async function runAxe(page: Page, exclude: readonly string[] = []) {
+  const builder = new AxeBuilder({ page }).withTags(AXE_TAGS);
+  for (const selector of exclude) builder.exclude(selector);
+  const results = await builder.analyze();
   // incomplete（重なりや背景画像で axe が背景色を判定できない等）は合否に使わないが、
   // 確認できていない箇所が見えるようにレポートへ注記する
   if (results.incomplete.length > 0) {
@@ -87,7 +98,7 @@ for (const viewport of VIEWPORTS) {
           browser,
           `/tools/${slug}`,
           async (page) => {
-            expect(await runAxe(page)).toEqual([]);
+            expect(await runAxe(page, EXCLUDES[slug])).toEqual([]);
           },
           { contextOptions: viewport.contextOptions }
         );
