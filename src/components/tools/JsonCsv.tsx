@@ -4,7 +4,7 @@ import { InputField } from '@/components/ui/InputField';
 import { OutputField } from '@/components/ui/OutputField';
 import { ClearButton } from '@/components/ui/ClearButton';
 import { DownloadButton } from '@/components/ui/DownloadButton';
-import { jsonToCsv, csvToJson } from '@/utils/json-csv';
+import { jsonToCsv, csvToJson, withUtf8Bom } from '@/utils/json-csv';
 import { downloadText } from '@/utils/download';
 import { useCodec } from '@/hooks/useCodec';
 
@@ -40,7 +40,8 @@ export function JsonCsvTool() {
   const handleDownloadCsv = () => {
     // ボタン側でも `disabled={!output}` で防御しているが念のため二重防御
     if (!output) return;
-    downloadText(output, 'output.csv', 'text/csv');
+    // Excel で日本語が文字化けしないよう、保存するファイルだけ BOM 付きにする
+    downloadText(withUtf8Bom(output), 'output.csv', 'text/csv');
   };
 
   const downloadButton =
