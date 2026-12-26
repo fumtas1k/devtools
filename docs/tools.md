@@ -489,6 +489,7 @@ JSONC、YAML、TOML、VS Code形式および未対応の拡張キーは受け付
 
 - **JSON → CSV**: オブジェクト（またはオブジェクト配列）を受け取り、ネストはドット記法でフラット化（`flattenObject`）してから `Papa.unparse`。配列値は `JSON.stringify` で文字列化する。
 - **CSV → JSON**: `Papa.parse`（`header: true` / `dynamicTyping: true` / `skipEmptyLines: true`）。列数不一致（FieldMismatch）は警告として無視し、それ以外の致命的エラーのみ例外にする。
+- **CSV ダウンロード**: 保存するファイルの先頭にだけ UTF-8 BOM（U+FEFF）を付け（`withUtf8Bom`）、Excel で日本語が文字化けしないようにする。画面の出力欄（コピー用）には付けない。すでに BOM で始まる場合は重ねない。
 
 #### セキュリティ
 

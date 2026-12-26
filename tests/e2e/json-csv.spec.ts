@@ -1,3 +1,4 @@
+import * as fs from 'fs';
 import { test, expect } from '@playwright/test';
 import { withProductionCsp } from './helpers';
 
@@ -106,6 +107,28 @@ test.describe('JSON / CSV 変換（production CSP 適用）', () => {
       // デバウンス完了（useCodec の既定値）後に再び有効化される
       // timeout: 3000 は useCodec の既定 debounceMs（300ms）に対する余裕
       await expect(downloadBtn).toBeEnabled({ timeout: 3000 });
+    });
+  });
+  test('JSON → CSV: ダウンロードした CSV は UTF-8 BOM 付きで、画面の出力には BOM が付かない（CSP 違反なし）', async ({
+    browser,
+  }) => {
+    await withProductionCsp(browser, '/tools/json-csv', async (page) => {
+      await page.getByLabel('入力').fill('[{"id":1,"name":"太郎"}]');
+      const output = page.getByLabel('変換結果');
+      await expect(output).toHaveValue(/^id,name\s+1,太郎$/);
+
+      const downloadBtn = page.getByRole('button', { name: 'CSVダウンロード' });
+      await expect(downloadBtn).toBeEnabled({ timeout: 3000 });
+
+      const downloadPromise = page.waitForEvent('download');
+      await downloadBtn.click();
+      const download = await downloadPromise;
+      expect(download.suggestedFilename()).toBe('output.csv');
+      const bytes = fs.readFileSync((await download.path())!);
+
+      // 先頭 3 バイトが UTF-8 BOM（EF BB BF）で、その直後から CSV 本文が始まる
+      expect(Array.from(bytes.subarray(0, 3))).toEqual([0xef, 0xbb, 0xbf]);
+      expect(bytes.subarray(3).toString('utf8')).toMatch(/^id,name\r?\n1,太郎$/);
     });
   });
 });

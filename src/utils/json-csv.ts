@@ -105,6 +105,19 @@ export function jsonToCsv(jsonStr: string): string {
   });
 }
 
+/** UTF-8 の BOM（U+FEFF）。Excel が CSV を UTF-8 として読むための目印 */
+const UTF8_BOM = '\uFEFF';
+
+/**
+ * ダウンロード用に CSV 文字列の先頭へ UTF-8 BOM を付ける。
+ * BOM がないと日本語版 Excel は CSV を Shift_JIS として開き、日本語が文字化けする。
+ * 画面表示・コピー用の出力には付けず、ファイルに保存するときだけ使う。
+ * すでに BOM で始まる文字列には重ねて付けない。
+ */
+export function withUtf8Bom(csv: string): string {
+  return csv.startsWith(UTF8_BOM) ? csv : UTF8_BOM + csv;
+}
+
 /** CSV文字列 → JSON文字列（整形済み）。失敗時は Error を投げる */
 export function csvToJson(csvStr: string): string {
   const result = Papa.parse<Record<string, unknown>>(csvStr, {

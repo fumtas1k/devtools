@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Papa from 'papaparse';
-import { jsonToCsv, csvToJson, escapeCsvFormula } from '../json-csv';
+import { jsonToCsv, csvToJson, escapeCsvFormula, withUtf8Bom } from '../json-csv';
 
 describe('jsonToCsv', () => {
   it('フラットなオブジェクト配列をCSVに変換する', () => {
@@ -297,5 +297,32 @@ describe('csvToJson', () => {
     const csv = 'id\n1';
     const result = csvToJson(csv);
     expect(result).toContain('\n');
+  });
+});
+
+describe('withUtf8Bom', () => {
+  it('先頭に UTF-8 BOM（U+FEFF）を付ける', () => {
+    const csv = 'id,name\n1,太郎';
+    const result = withUtf8Bom(csv);
+    expect(result.charCodeAt(0)).toBe(0xfeff);
+    expect(result.slice(1)).toBe(csv);
+  });
+
+  it('UTF-8 で符号化すると先頭 3 バイトが EF BB BF になる', () => {
+    const bytes = new TextEncoder().encode(withUtf8Bom('id\n1'));
+    expect(Array.from(bytes.slice(0, 3))).toEqual([0xef, 0xbb, 0xbf]);
+  });
+
+  it('すでに BOM で始まる文字列には重ねて付けない', () => {
+    const once = withUtf8Bom('id\n1');
+    expect(withUtf8Bom(once)).toBe(once);
+  });
+
+  it('空文字列には BOM だけを返す', () => {
+    expect(withUtf8Bom('')).toBe('\uFEFF');
+  });
+
+  it('jsonToCsv の出力（画面表示用）には BOM が付かない', () => {
+    expect(jsonToCsv('[{"name":"太郎"}]').charCodeAt(0)).not.toBe(0xfeff);
   });
 });
