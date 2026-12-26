@@ -93,6 +93,28 @@ for (const width of [320, 390, 1280]) {
   });
 }
 
+test('JSON全文のスクロール領域にキーボードでフォーカスすると DADS のリングを内側に描く', async ({
+  browser,
+}) => {
+  await withProductionCsp(browser, '/tools/json-diff', async (page) => {
+    await page.getByRole('button', { name: '両方にサンプルを入力' }).click();
+    // キーボードで比較し、直前の操作をキーボードにする（:focus-visible の条件）
+    await page.getByLabel('変更後のJSON').press('Control+Enter');
+    const full = page.getByRole('region', { name: 'JSON全文' });
+    for (const name of ['変更前の全文', '変更後の全文']) {
+      const viewer = full.getByRole('region', { name }).locator('pre');
+      // フォーカス前はリングがない（修正前のブラウザ既定のリングとは、下の solid / -4px で区別する）
+      await expect(viewer).toHaveCSS('outline-style', 'none');
+      await viewer.focus();
+      await expect(viewer).toBeFocused();
+      // focus-inset（docs/decisions.md の focus-inset の決定）: offset -4px の outline と内側の黄
+      await expect(viewer).toHaveCSS('outline-style', 'solid');
+      await expect(viewer).toHaveCSS('outline-offset', '-4px');
+      await expect(viewer).toHaveCSS('box-shadow', /inset/);
+    }
+  });
+});
+
 test('狭い画面でも長いJSON全文と末尾の差分が見える', async ({ browser }) => {
   await withProductionCsp(browser, '/tools/json-diff', async (page) => {
     await page.setViewportSize({ width: 320, height: 844 });
