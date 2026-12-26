@@ -132,4 +132,24 @@ test.describe('JSON / CSV 変換（production CSP 適用）', () => {
       expect(bytes.subarray(3).toString('utf8')).toBe('id,name\r\n1,太郎');
     });
   });
+
+  test('CSV → JSON: 変換結果を output.json としてダウンロードできる（CSP 違反なし）', async ({
+    browser,
+  }) => {
+    await withProductionCsp(browser, '/tools/json-csv', async (page) => {
+      await page.getByRole('button', { name: 'CSV → JSON' }).click();
+      await page.getByLabel('入力').fill('id,name\n1,太郎');
+      const output = page.getByLabel('変換結果');
+      await expect(output).toHaveValue(/"name": "太郎"/);
+
+      const downloadBtn = page.getByRole('button', { name: 'JSONダウンロード' });
+      await expect(downloadBtn).toBeEnabled({ timeout: 3000 });
+      const downloadPromise = page.waitForEvent('download');
+      await downloadBtn.click();
+      const download = await downloadPromise;
+      expect(download.suggestedFilename()).toBe('output.json');
+      // 画面の出力と同じ内容（BOM なし）
+      expect(fs.readFileSync((await download.path())!, 'utf8')).toBe(await output.inputValue());
+    });
+  });
 });

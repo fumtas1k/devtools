@@ -10,7 +10,15 @@ import { SampleInputGroup } from '@/components/ui/SampleInputGroup';
 import { TextFileButton } from '@/components/ui/TextFileButton';
 import { TextFileDropZone } from '@/components/ui/TextFileDropZone';
 import { useTextFileInput } from '@/hooks/useTextFileInput';
-import { compareJson, MAX_JSON_DIFF_INPUT, type JsonChange } from '@/utils/json-diff';
+import { DownloadButton } from '@/components/ui/DownloadButton';
+import { ErrorMessage } from '@/components/ui/ErrorMessage';
+import {
+  compareJson,
+  exportJsonDiff,
+  MAX_JSON_DIFF_INPUT,
+  type JsonChange,
+} from '@/utils/json-diff';
+import { downloadText } from '@/utils/download';
 
 // 比較できるのは UTF-16 で MAX_JSON_DIFF_INPUT 単位まで。UTF-8 は 1 単位あたり最大 3 バイト
 // （サロゲートペアは 2 単位で 4 バイト）で、読み込み時に除く BOM が 3 バイトなので、
@@ -27,12 +35,14 @@ export function JsonDiff() {
   const [before, setBefore] = useState('');
   const [after, setAfter] = useState('');
   const [result, setResult] = useState<ReturnType<typeof compareJson>>();
+  const [downloadError, setDownloadError] = useState('');
 
   const beforeFile = useTextFileInput({
     maxBytes: MAX_FILE_BYTES,
     onLoad: (text) => {
       setBefore(text);
       setResult(undefined);
+      setDownloadError('');
     },
   });
   const afterFile = useTextFileInput({
@@ -40,6 +50,7 @@ export function JsonDiff() {
     onLoad: (text) => {
       setAfter(text);
       setResult(undefined);
+      setDownloadError('');
     },
   });
 
@@ -47,12 +58,14 @@ export function JsonDiff() {
     beforeFile.cancel();
     setBefore(value);
     setResult(undefined);
+    setDownloadError('');
   }
 
   function changeAfter(value: string) {
     afterFile.cancel();
     setAfter(value);
     setResult(undefined);
+    setDownloadError('');
   }
 
   function fillSample() {
@@ -61,10 +74,32 @@ export function JsonDiff() {
     setBefore('{\n  "name": "demo",\n  "version": 1,\n  "preview": false\n}');
     setAfter('{\n  "name": "demo",\n  "version": 2,\n  "region": "jp"\n}');
     setResult(undefined);
+    setDownloadError('');
+  }
+
+  function download() {
+    // 比較した時点の入力で書き出す（比較後に編集すると result は消えるので、ここでは一致している）
+    let exported: ReturnType<typeof exportJsonDiff>;
+    try {
+      exported = exportJsonDiff(before, after);
+    } catch {
+      // 文字列長やメモリの上限に当たったとき
+      exported = {
+        ok: false,
+        error: '差分が大きすぎて保存できません。比較する範囲を絞ってください。',
+      };
+    }
+    if (!exported.ok) {
+      setDownloadError(exported.error);
+      return;
+    }
+    setDownloadError('');
+    downloadText(exported.json, 'diff.json', 'application/json');
   }
 
   const canCompare = before.trim() !== '' && after.trim() !== '';
   function compare() {
+    setDownloadError('');
     setResult(compareJson(before, after));
   }
   const submitShortcut = onSubmitShortcut(compare, canCompare);
@@ -75,6 +110,7 @@ export function JsonDiff() {
     setBefore('');
     setAfter('');
     setResult(undefined);
+    setDownloadError('');
   }
 
   return (
@@ -148,9 +184,18 @@ export function JsonDiff() {
         はファイルを開く・各欄へのドラッグ&ドロップでも入力できます（UTF-8）。
       </p>
       <section aria-labelledby="json-diff-heading" className="space-y-3">
-        <h2 id="json-diff-heading" className="text-lg font-bold text-default">
-          比較結果
-        </h2>
+        <div className="flex min-h-9 flex-wrap items-center justify-between gap-3">
+          <h2 id="json-diff-heading" className="text-lg font-bold text-default">
+            比較結果
+          </h2>
+          <DownloadButton
+            onClick={download}
+            label="JSONダウンロード"
+            variant="secondary"
+            disabled={!result?.ok || result.total === 0}
+          />
+        </div>
+        {downloadError && <ErrorMessage message={downloadError} />}
         <p role="status" className="text-default">
           {result?.ok
             ? result.total === 0

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { compareJson, MAX_JSON_DIFF_INPUT } from '../json-diff';
+import {
+  compareJson,
+  exportJsonDiff,
+  MAX_JSON_DIFF_EXPORT,
+  MAX_JSON_DIFF_INPUT,
+} from '../json-diff';
 
 describe('compareJson', () => {
   it('オブジェクトのキー順と空白を無視し、文字列のエスケープを値として比較する', () => {
@@ -126,5 +131,81 @@ describe('compareJson', () => {
     expect(result.changes).toHaveLength(200);
     expect(result.changes[0].after).toHaveLength(501);
     expect(result.changes[0].after?.endsWith('…')).toBe(true);
+  });
+});
+
+const json = (result: ReturnType<typeof exportJsonDiff>) => {
+  if (!result.ok) throw new Error(result.error);
+  return result.json;
+};
+
+describe('exportJsonDiff', () => {
+  it('全ての差分を値の原文のまま書き出す', () => {
+    const result = exportJsonDiff(
+      '{"id": 12345678901234567890, "a/b": {"~k": 1.0, "same": 1.0}, "gone": [1]}',
+      '{"id": 12345678901234567891, "a/b": {"~k": 2, "same": 1}, "new": "x"}'
+    );
+    expect(result.ok).toBe(true);
+    const exported = result.ok ? result.json : '';
+    // 2 スペースで整形する
+    expect(exported.startsWith('{\n  "total": 4,')).toBe(true);
+    // 大きな整数の精度を失わない（JSON.parse を通さず原文を確認する）
+    expect(exported).toContain('"before": 12345678901234567890');
+    expect(exported).toContain('"after": 12345678901234567891');
+    expect(JSON.parse(exported)).toEqual({
+      total: 4,
+      changes: [
+        // 値の原文は上で確認済み（JSON.parse すると丸まる）
+        { kind: 'changed', path: '/id', before: expect.any(Number), after: expect.any(Number) },
+        { kind: 'changed', path: '/a~1b/~0k', before: 1, after: 2 },
+        { kind: 'removed', path: '/gone', before: [1] },
+        { kind: 'added', path: '/new', after: 'x' },
+      ],
+    });
+  });
+
+  it('画面の一覧の上限（200件）を超えても全件を書き出す', () => {
+    const before = JSON.stringify(Array.from({ length: 250 }, (_, i) => i));
+    const after = JSON.stringify(Array.from({ length: 250 }, (_, i) => i + 1));
+    const result = compareJson(before, after);
+    expect(result.ok && result.changes.length).toBe(200);
+    const exported = JSON.parse(json(exportJsonDiff(before, after)));
+    expect(exported.total).toBe(250);
+    expect(exported.changes).toHaveLength(250);
+    expect(exported.changes[249]).toEqual({
+      kind: 'changed',
+      path: '/249',
+      before: 249,
+      after: 250,
+    });
+  });
+
+  it('長いパスと値を省略しない', () => {
+    const key = 'k'.repeat(600);
+    const value = 'v'.repeat(600);
+    const exported = JSON.parse(json(exportJsonDiff('{}', JSON.stringify({ [key]: value }))));
+    expect(exported.changes[0]).toEqual({ kind: 'added', path: '/' + key, after: value });
+  });
+
+  it('差分が無ければ空の一覧、比較できない入力なら null', () => {
+    expect(JSON.parse(json(exportJsonDiff('{"a":1}', '{ "a" : 1 }')))).toEqual({
+      total: 0,
+      changes: [],
+    });
+    expect(exportJsonDiff('{', '{}')).toMatchObject({ ok: false });
+  });
+
+  it('パスが長く差分が多くて書き出しが上限を超えるときは書き出さない', () => {
+    // 1 万文字のキーの下に 2 万件の差分 → パスだけで約 2 億文字
+    const key = 'k'.repeat(10_000);
+    const count = 20_000;
+    const before = JSON.stringify({ [key]: new Array(count).fill(0) });
+    const after = JSON.stringify({ [key]: new Array(count).fill(1) });
+    expect(compareJson(before, after)).toMatchObject({ ok: true, total: count });
+    expect(10_000 * count).toBeGreaterThan(MAX_JSON_DIFF_EXPORT);
+    expect(exportJsonDiff(before, after)).toEqual({
+      ok: false,
+      error: '差分が大きすぎて保存できません。比較する範囲を絞ってください。',
+    });
   });
 });
