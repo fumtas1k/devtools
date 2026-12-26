@@ -4,7 +4,7 @@ import { SubmitShortcutHint } from '@/components/ui/SubmitShortcutHint';
 import { SUBMIT_SHORTCUT_KEYS, onSubmitShortcut } from '@/utils/submitShortcut';
 import { ClearButton } from '@/components/ui/ClearButton';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';
-import { FileInputButton } from '@/components/ui/FileInputButton';
+import { FileDropZone } from '@/components/ui/FileDropZone';
 import { InputField } from '@/components/ui/InputField';
 import { CopyButton } from '@/components/ui/CopyButton';
 import { StatusBadge } from '@/components/ui/StatusBadge';
@@ -230,21 +230,16 @@ export function HashCalculator() {
           hint="UTF-8で計算します。空白・改行は削除しません。空の入力も計算できます。"
         />
       ) : (
-        <div className="space-y-3">
-          <p className="body-emphasis">ファイル（32 MiB以下）</p>
-          <FileInputButton
-            onChange={(event) => {
-              const next = event.currentTarget.files?.[0];
-              if (!next) return;
-              invalidate();
-              setFile(next);
-              event.currentTarget.value = '';
-            }}
-          >
-            ファイルを選択
-          </FileInputButton>
+        <FileDropZone
+          description="ハッシュ値を計算するファイルをドラッグ&ドロップ、または選択"
+          hint="32 MiB以下"
+          onFile={(next) => {
+            invalidate();
+            setFile(next);
+          }}
+        >
           {file && <p className="wrap-anywhere">{file.name}</p>}
-        </div>
+        </FileDropZone>
       )}
       <div className="space-y-3">
         <InputField

@@ -15,7 +15,7 @@ export interface UseTicketVerificationReturn {
   camera: ReturnType<typeof useQrCamera>;
   setScanMode: (v: 'camera' | 'upload') => void;
   verify: (rawData: string, externalSignal?: AbortSignal) => Promise<void>;
-  handleImageUpload: (e: React.ChangeEvent<HTMLInputElement>) => Promise<void>;
+  handleImageUpload: (file: File) => Promise<void>;
   handleRescan: () => void;
 }
 
@@ -77,11 +77,7 @@ export function useTicketVerification({
 
   const camera = useQrCamera({ onQrDetected: verify });
 
-  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    e.target.value = '';
-
+  const handleImageUpload = async (file: File) => {
     const validation = await validateFile(file, { kind: 'image', maxBytes: 15 * 1024 * 1024 });
     if (!validation.ok) {
       camera.setCameraError(validation.message);

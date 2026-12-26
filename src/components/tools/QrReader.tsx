@@ -1,10 +1,10 @@
-import React, { useState, useCallback, useRef } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import { cx } from '@/utils/cx';
 import { ToggleGroup } from '@/components/ui/ToggleGroup';
 import { CopyButton } from '@/components/ui/CopyButton';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';
 import { Section } from '@/components/ui/Section';
-import { FileInputButton } from '@/components/ui/FileInputButton';
+import { FileDropZone } from '@/components/ui/FileDropZone';
 import { NotificationBanner } from '@/components/ui/NotificationBanner';
 import { ActionButton } from '@/components/ui/ActionButton';
 import { useQrCamera } from '@/hooks/useQrCamera';
@@ -47,12 +47,7 @@ export function QrReaderTool() {
     if (scanMode !== 'camera') stopCamera();
   }, [scanMode, stopCamera]);
 
-  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    // 同名ファイルを再選択できるよう値をクリア（File 自体は file 変数で参照済み）
-    e.target.value = '';
-
+  const handleImageUpload = async (file: File) => {
     const validation = await validateFile(file, { kind: 'image', maxBytes: 15 * 1024 * 1024 });
     if (!validation.ok) {
       setDecodeError(validation.message);
@@ -145,18 +140,13 @@ export function QrReaderTool() {
               <canvas ref={camera.canvasRef} className="hidden" aria-hidden="true" />
             </div>
           ) : (
-            <div className="space-y-2">
-              <p className="caption text-muted">
-                QRコードが写った画像（PNG・JPG 等）をアップロードしてください
-              </p>
-              {/* FileInputButton: label 内包 input 構造でキーボードフォーカス時の outline ring を可視化 */}
-              <FileInputButton accept="image/*" onChange={handleImageUpload} id="qr-image-input">
-                画像を選択
-              </FileInputButton>
-              <p className="hint-xs text-muted mt-1">
-                対応形式: PNG / JPEG / WebP / GIF / SVG・最大 15 MB
-              </p>
-            </div>
+            <FileDropZone
+              description="QRコードが写った画像（PNG・JPG 等）をドラッグ&ドロップ、または選択"
+              accept="image/*"
+              onFile={(file) => void handleImageUpload(file)}
+              inputId="qr-image-input"
+              hint="対応形式: PNG / JPEG / WebP / GIF / SVG・最大 15 MB"
+            />
           )}
 
           {camera.cameraError && <ErrorMessage message={camera.cameraError} />}

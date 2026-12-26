@@ -14,6 +14,8 @@ interface Props {
   className?: string;
   /** 無効化フラグ。true のとき aria-disabled="true" を付与し、CSS で not-allowed スタイルを適用 */
   disabled?: boolean;
+  /** input の aria-describedby（説明・対応形式などを読み上げで伝える） */
+  describedBy?: string;
 }
 
 /**
@@ -38,6 +40,7 @@ export function FileInputButton({
   id,
   className,
   disabled = false,
+  describedBy,
 }: Props) {
   return (
     <label className={cx('btn-file-input', className)} aria-disabled={disabled ? true : undefined}>
@@ -48,6 +51,7 @@ export function FileInputButton({
         onChange={onChange}
         disabled={disabled}
         id={id}
+        aria-describedby={describedBy}
       />
       {children}
     </label>

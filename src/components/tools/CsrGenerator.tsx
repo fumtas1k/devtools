@@ -9,7 +9,7 @@ import { SubmitShortcutHint } from '@/components/ui/SubmitShortcutHint';
 import { SUBMIT_SHORTCUT_KEYS, onSubmitShortcut } from '@/utils/submitShortcut';
 import { RemoveButton } from '@/components/ui/RemoveButton';
 import { DownloadButton } from '@/components/ui/DownloadButton';
-import { FileInputButton } from '@/components/ui/FileInputButton';
+import { OpenFileButton } from '@/components/ui/TextFileButton';
 import { ClearButton } from '@/components/ui/ClearButton';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';
 import { NotificationBanner } from '@/components/ui/NotificationBanner';
@@ -383,25 +383,25 @@ export function CsrGenerator() {
             placeholder={
               '-----BEGIN CERTIFICATE REQUEST-----\nMIIC...\n-----END CERTIFICATE REQUEST-----'
             }
-            hint="対応形式: PEM（CERTIFICATE REQUEST）/ DER の Base64"
+            stackHeaderOnMobile
+            headerRight={
+              <div className="flex flex-wrap justify-end gap-x-3 gap-y-2">
+                {(parseInput || parseResult) && (
+                  <ClearButton
+                    onClick={() => void handleParse('')}
+                    focusAfterClearId="csr-parse-input"
+                  />
+                )}
+                <OpenFileButton accept=".csr,.pem,.der" onChange={handleFile} />
+              </div>
+            }
+            hint="対応形式: PEM（CERTIFICATE REQUEST）/ DER の Base64。ファイルは .csr / .pem / .der を開けます"
             multiline
             rows={7}
             mono
             resize
             onSampleClick={() => handleParse(SAMPLE_CSR)}
           />
-          <div className="flex flex-wrap items-center gap-3">
-            <FileInputButton accept=".csr,.pem,.der" onChange={handleFile}>
-              ファイルを選択
-            </FileInputButton>
-            <span className="caption text-muted">.csr / .pem / .der</span>
-            {(parseInput || parseResult) && (
-              <ClearButton
-                onClick={() => void handleParse('')}
-                focusAfterClearId="csr-parse-input"
-              />
-            )}
-          </div>
 
           {parseResult?.error && <ErrorMessage message={parseResult.error} variant="block" />}
 
