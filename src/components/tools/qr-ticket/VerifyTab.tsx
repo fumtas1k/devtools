@@ -4,7 +4,7 @@ import { ToggleGroup } from '@/components/ui/ToggleGroup';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';
 import { Section } from '@/components/ui/Section';
 import { ActionButton } from '@/components/ui/ActionButton';
-import { FileInputButton } from '@/components/ui/FileInputButton';
+import { FileDropZone } from '@/components/ui/FileDropZone';
 import type { VerificationResult } from '@/utils/qr-ticket';
 import { TicketDetail } from './TicketDetail';
 import { cx } from '@/utils/cx';
@@ -27,7 +27,7 @@ interface VerifyTabProps {
   verifying: boolean;
   onVerifyPubKeyStrChange: (v: string) => void;
   onScanModeChange: (v: 'camera' | 'upload') => void;
-  onImageUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  onImageUpload: (file: File) => void;
   onRescan: () => void;
 }
 
@@ -104,24 +104,17 @@ export function VerifyTab({
               <canvas ref={camera.canvasRef} hidden aria-hidden="true" />
             </div>
           ) : (
-            <div className="space-y-2">
-              <p className="caption text-muted">
-                QRコードが写った画像（PNG・JPG等）をアップロードしてください
-              </p>
-              <FileInputButton
-                accept="image/*"
-                onChange={onImageUpload}
-                disabled={!verifyPubKeyStr.trim()}
-              >
-                画像を選択
-              </FileInputButton>
-              <p className="hint-xs text-muted mt-1">
-                対応形式: PNG / JPEG / WebP / GIF / SVG・最大 15 MB
-              </p>
+            <FileDropZone
+              description="QRコードが写った画像（PNG・JPG等）をドラッグ&ドロップ、または選択"
+              accept="image/*"
+              onFile={onImageUpload}
+              disabled={!verifyPubKeyStr.trim()}
+              hint="対応形式: PNG / JPEG / WebP / GIF / SVG・最大 15 MB"
+            >
               {!verifyPubKeyStr.trim() && (
                 <p className="caption text-muted">公開鍵を入力してください</p>
               )}
-            </div>
+            </FileDropZone>
           )}
 
           {camera.cameraError && <ErrorMessage message={camera.cameraError} />}

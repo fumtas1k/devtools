@@ -12,7 +12,7 @@ interface Options {
 }
 
 /** ドラッグ中のデータにファイルが含まれるか（テキストのドラッグは入力欄の既定動作に任せる） */
-function hasFiles(e: DragEvent): boolean {
+export function hasFiles(e: DragEvent): boolean {
   return Array.from(e.dataTransfer.types).includes('Files');
 }
 

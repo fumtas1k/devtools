@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { ToggleChips } from '@/components/ui/ToggleChips';
-import { FileInputButton } from '@/components/ui/FileInputButton';
+import { FileDropZone } from '@/components/ui/FileDropZone';
 import { DownloadButton } from '@/components/ui/DownloadButton';
 import { CopyButton } from '@/components/ui/CopyButton';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';
@@ -111,32 +111,12 @@ export function HarViewer() {
   return (
     <div className="space-y-6">
       {/* ファイル入力エリア */}
-      <div
-        className="rounded-lg border border-dashed border-default p-6 text-center"
-        onDragOver={(e) => e.preventDefault()}
-        onDrop={(e) => {
-          e.preventDefault();
-          const f = e.dataTransfer.files[0];
-          if (f) void handleFile(f);
-        }}
-      >
-        <p className="mb-3 text-muted">HAR ファイルをドラッグ&ドロップ、または選択</p>
-        <FileInputButton
-          accept=".har,.json,application/json"
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            e.target.value = '';
-            if (f) void handleFile(f);
-          }}
-        >
-          ファイルを選択
-        </FileInputButton>
-        <p className="caption mt-2 text-muted">
-          ファイルはブラウザ外に送信されません（最大 25MB）。大きな HAR
-          はサニタイズに時間がかかりますが、Web Worker
-          で処理するため画面は固まりません（進捗を表示します）。
-        </p>
-      </div>
+      <FileDropZone
+        description="HAR ファイルをドラッグ&ドロップ、または選択"
+        accept=".har,.json,application/json"
+        onFile={(f) => void handleFile(f)}
+        hint="ファイルはブラウザ外に送信されません（最大 25MB）。大きな HAR はサニタイズに時間がかかりますが、Web Worker で処理するため画面は固まりません（進捗を表示します）。"
+      />
 
       {displayError && <ErrorMessage message={displayError} />}
 

@@ -212,8 +212,8 @@ test.describe('QRチケット（production CSP 適用）', () => {
 
       await page.getByRole('button', { name: '検証', exact: true }).click();
       await page.getByRole('button', { name: '画像アップロード' }).click();
-      await expect(page.getByLabel('画像を選択')).toBeEnabled();
-      await page.getByLabel('画像を選択').setInputFiles({
+      await expect(page.getByLabel('ファイルを選択')).toBeEnabled();
+      await page.getByLabel('ファイルを選択').setInputFiles({
         name: 'ticket-160.png',
         mimeType: 'image/png',
         buffer: image,
@@ -238,8 +238,8 @@ test.describe('QRチケット（production CSP 適用）', () => {
       });
       await page.getByRole('button', { name: '検証', exact: true }).click();
       await page.getByRole('button', { name: '画像アップロード' }).click();
-      await expect(page.getByLabel('画像を選択')).toBeEnabled();
-      await page.getByLabel('画像を選択').setInputFiles({
+      await expect(page.getByLabel('ファイルを選択')).toBeEnabled();
+      await page.getByLabel('ファイルを選択').setInputFiles({
         name: 'blank.png',
         mimeType: 'image/png',
         buffer: Buffer.from(image, 'base64'),
@@ -316,13 +316,13 @@ test.describe('QRチケット（production CSP 適用）', () => {
         mimeType: 'image/png',
         buffer: Buffer.from(pngBase64, 'base64'),
       };
-      await page.getByLabel('画像を選択').setInputFiles(image);
+      await page.getByLabel('ファイルを選択').setInputFiles(image);
 
       // 7. 検証結果を確認
       await expect(page.getByText('有効なチケット')).toBeVisible({ timeout: 15000 });
       await page.getByRole('button', { name: '再スキャン' }).click();
       await expect(page.getByText('有効なチケット')).not.toBeVisible();
-      await page.getByLabel('画像を選択').setInputFiles(image);
+      await page.getByLabel('ファイルを選択').setInputFiles(image);
       await expect(page.getByText('有効なチケット')).toBeVisible({ timeout: 15000 });
     });
   });
@@ -388,7 +388,7 @@ test.describe('QRチケット（production CSP 適用）', () => {
       await page.getByRole('button', { name: '画像アップロード' }).click();
 
       // 6. PNG を fileInput にセット
-      await page.getByLabel('画像を選択').setInputFiles({
+      await page.getByLabel('ファイルを選択').setInputFiles({
         name: 'ticket-ja.png',
         mimeType: 'image/png',
         buffer: Buffer.from(pngBase64, 'base64'),

@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { cx } from '@/utils/cx';
 import { InputField } from '@/components/ui/InputField';
-import { FileInputButton } from '@/components/ui/FileInputButton';
+import { OpenFileButton } from '@/components/ui/TextFileButton';
 import { ClearButton } from '@/components/ui/ClearButton';
 import { CopyButton } from '@/components/ui/CopyButton';
 import { NotificationBanner } from '@/components/ui/NotificationBanner';
@@ -626,21 +626,24 @@ export function CertDecoder() {
           onChange={handleTextChange}
           onSampleClick={() => handleTextChange(SAMPLE_CERT_CHAIN_PEM)}
           placeholder={'-----BEGIN CERTIFICATE-----\nMIIB...\n-----END CERTIFICATE-----'}
-          hint="対応形式: PEM / DER（Base64）/ PKCS#7（.p7b）/ PKCS#12（.p12/.pfx）"
+          stackHeaderOnMobile
+          headerRight={
+            <div className="flex flex-wrap justify-end gap-x-3 gap-y-2">
+              {(input.value || decodeState.status !== 'idle') && (
+                <ClearButton onClick={() => handleTextChange('')} focusAfterClearId="cert-input" />
+              )}
+              <OpenFileButton
+                accept=".pem,.crt,.cer,.der,.p7b,.p12,.pfx"
+                onChange={handleFileChange}
+              />
+            </div>
+          }
+          hint="対応形式: PEM（.pem / .crt）/ DER（.der / .cer、Base64 の貼り付けも可）/ PKCS#7（.p7b）/ PKCS#12（.p12 / .pfx）"
           multiline
           rows={6}
           mono
           resize
         />
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <FileInputButton accept=".pem,.crt,.cer,.der,.p7b,.p12,.pfx" onChange={handleFileChange}>
-            ファイルを選択
-          </FileInputButton>
-          <span className="caption text-muted">.pem / .crt / .cer / .der / .p7b / .p12 / .pfx</span>
-          {(input.value || decodeState.status !== 'idle') && (
-            <ClearButton onClick={() => handleTextChange('')} focusAfterClearId="cert-input" />
-          )}
-        </div>
       </div>
 
       {/* PKCS#12 パスワード入力 UI */}

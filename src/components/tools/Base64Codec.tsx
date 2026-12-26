@@ -2,7 +2,7 @@ import { ToggleGroup } from '@/components/ui/ToggleGroup';
 import { InputField } from '@/components/ui/InputField';
 import { OutputField } from '@/components/ui/OutputField';
 import { ClearButton } from '@/components/ui/ClearButton';
-import { FileInputButton } from '@/components/ui/FileInputButton';
+import { FileDropZone } from '@/components/ui/FileDropZone';
 import { ActionButton } from '@/components/ui/ActionButton';
 import { DownloadButton } from '@/components/ui/DownloadButton';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';
@@ -18,7 +18,7 @@ import {
 import { downloadBytes } from '@/utils/download';
 import { formatBytes } from '@/utils/format';
 import { useCodecWithMeta } from '@/hooks/useCodec';
-import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 type Mode = 'encode' | 'decode';
 type Format = 'standard' | 'urlsafe';
@@ -133,11 +133,7 @@ export function Base64CodecTool() {
     clearAll();
   };
 
-  const handleFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
-    const picked = event.currentTarget.files?.[0];
-    // 同じファイルを選び直しても change が発火するように空にする
-    event.currentTarget.value = '';
-    if (!picked) return;
+  const handleFile = async (picked: File) => {
     const request = ++fileRequest.current;
     setFileError('');
     // 失敗しても読み込み済みのファイルは残す
@@ -178,10 +174,13 @@ export function Base64CodecTool() {
   const binaryMime = binary?.detected?.mime ?? binary?.declaredMime ?? null;
   const binaryLabel = binary?.detected?.label ?? binary?.declaredMime ?? '形式不明';
 
-  const fileButton = (
-    <FileInputButton onChange={handleFileChange} disabled={fileLoading}>
-      {file ? '別のファイルを選択' : 'ファイルを選択'}
-    </FileInputButton>
+  const fileDropZone = (
+    <FileDropZone
+      description="エンコードするファイルをドラッグ&ドロップ、または選択"
+      onFile={(picked) => void handleFile(picked)}
+      disabled={fileLoading}
+      hint={`${MAX_FILE_LABEL}以下。ファイルはブラウザ内で読み込み、送信しません。`}
+    />
   );
 
   return (
@@ -239,12 +238,9 @@ export function Base64CodecTool() {
             <div>
               <div className="flex flex-wrap items-center justify-between gap-2 mb-3 min-h-9">
                 <p className="body-emphasis text-default">入力（ファイル）</p>
-                <div className="flex flex-wrap items-center gap-2">
-                  {fileButton}
-                  <ActionButton id={REMOVE_FILE_ID} variant="secondary" onClick={clearFile}>
-                    ファイルを外す
-                  </ActionButton>
-                </div>
+                <ActionButton id={REMOVE_FILE_ID} variant="secondary" onClick={clearFile}>
+                  ファイルを外す
+                </ActionButton>
               </div>
               <dl className="rounded-lg border border-default bg-subtle p-4 space-y-1">
                 <div className="flex gap-2">
@@ -260,6 +256,7 @@ export function Base64CodecTool() {
                   <dd className="wrap-anywhere">{file.mime}</dd>
                 </div>
               </dl>
+              <div className="mt-4">{fileDropZone}</div>
               {fileError && <ErrorMessage message={fileError} />}
             </div>
           ) : (
@@ -278,16 +275,10 @@ export function Base64CodecTool() {
                 rows={12}
                 error={error || undefined}
                 onSampleClick={() => setInput(sampleValue)}
-                headerRight={mode === 'encode' ? fileButton : undefined}
-                stackHeaderOnMobile={mode === 'encode'}
-                hint={
-                  mode === 'encode'
-                    ? `ファイル（${MAX_FILE_LABEL}以下）も選べます。ファイルはブラウザ内で読み込み、送信しません。`
-                    : undefined
-                }
                 mono={mode === 'decode'}
                 resize
               />
+              {mode === 'encode' && <div className="mt-4">{fileDropZone}</div>}
               {fileError && <ErrorMessage message={fileError} />}
             </>
           )}

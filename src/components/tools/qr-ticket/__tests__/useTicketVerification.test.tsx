@@ -242,19 +242,13 @@ describe('useTicketVerification — verify', () => {
 });
 
 describe('useTicketVerification — handleImageUpload', () => {
-  const createFileEvent = (file: File): React.ChangeEvent<HTMLInputElement> => {
-    return {
-      target: { files: [file], value: '' },
-    } as unknown as React.ChangeEvent<HTMLInputElement>;
-  };
-
   it('有効な画像でQRを検出すると verificationResult がセットされる', async () => {
     const { result } = renderHook(() => useTicketVerification({ pubKeyStr: validPubKeyStr }));
 
     const file = new File(['dummy'], 'test.png', { type: 'image/png' });
 
     await act(async () => {
-      await result.current.handleImageUpload(createFileEvent(file));
+      await result.current.handleImageUpload(file);
     });
 
     expect(result.current.verificationResult).toEqual(validResult);
@@ -273,7 +267,7 @@ describe('useTicketVerification — handleImageUpload', () => {
     const file = new File(['dummy'], 'bad.txt', { type: 'text/plain' });
 
     await act(async () => {
-      await result.current.handleImageUpload(createFileEvent(file));
+      await result.current.handleImageUpload(file);
     });
 
     expect(mockSetCameraError).toHaveBeenCalledWith('ファイルが不正です');
@@ -289,7 +283,7 @@ describe('useTicketVerification — handleImageUpload', () => {
     const file = new File(['dummy'], 'no-qr.png', { type: 'image/png' });
 
     await act(async () => {
-      await result.current.handleImageUpload(createFileEvent(file));
+      await result.current.handleImageUpload(file);
     });
 
     expect(result.current.verificationResult?.valid).toBe(false);
@@ -305,7 +299,7 @@ describe('useTicketVerification — handleImageUpload', () => {
     const file = new File(['dummy'], 'bad-image.png', { type: 'image/png' });
 
     await act(async () => {
-      await result.current.handleImageUpload(createFileEvent(file));
+      await result.current.handleImageUpload(file);
     });
 
     expect(mockSetCameraError).toHaveBeenCalledWith('画像を読み込めませんでした');
