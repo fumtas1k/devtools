@@ -27,7 +27,8 @@ async function open(page: Page, path: string) {
   await waitForReactHydration(page);
 }
 
-const loaded = (page: Page, text: string) => page.getByRole('status').filter({ hasText: text });
+// 完了通知は sr-only の aria-live（role="status" はツール結果用なので付けない）
+const loaded = (page: Page, text: string) => page.getByText(text, { exact: true });
 
 test.describe('ファイル読み込み', () => {
   test('JSON整形: ファイルを開くとドロップで入力できる', async ({ page }) => {
@@ -95,7 +96,19 @@ test.describe('ファイル読み込み', () => {
       'true'
     );
     await expect(page.getByLabel('変換結果')).toHaveValue(/"name": "太郎"/);
-    await expect(loaded(page, '変換モードをCSV → JSONに切り替えました。')).toBeAttached();
+    await expect(
+      loaded(page, 'users.csv を読み込みました。変換モードをCSV → JSONに切り替えました。')
+    ).toBeAttached();
+
+    // .json を読むと JSON → CSV に戻る
+    expect(await dropFile(page.getByLabel('入力', { exact: true }), 'u.json', '[{"id":1}]')).toBe(
+      true
+    );
+    await expect(page.getByRole('button', { name: 'JSON → CSV' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    await expect(page.getByLabel('変換結果')).toHaveValue(/^id\s*\n1/);
   });
 
   test('設定ファイル変換: 拡張子から変換元を切り替え、同じ形式なら変換先と入れ替える', async ({
@@ -120,5 +133,43 @@ test.describe('ファイル読み込み', () => {
     await expect(
       loaded(page, 'app.yml を読み込みました。変換元をYAML、変換先をJSONに切り替えました。')
     ).toBeAttached();
+  });
+
+  test('設定ファイル変換: 変換先と重ならなければ変換先は変えない', async ({ page }) => {
+    await open(page, '/tools/config-converter');
+    const toGroup = page.getByRole('group', { name: '変換先フォーマット' });
+    await toGroup.getByRole('button', { name: 'TOML' }).click();
+    await page.getByLabel('ファイルを開く').setInputFiles({
+      name: 'app.yaml',
+      mimeType: 'text/yaml',
+      buffer: Buffer.from('port: 8080\n'),
+    });
+    await expect(
+      page.getByRole('group', { name: '変換元フォーマット' }).getByRole('button', { name: 'YAML' })
+    ).toHaveAttribute('aria-pressed', 'true');
+    await expect(toGroup.getByRole('button', { name: 'TOML' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    await expect(page.getByLabel('TOML', { exact: true })).toHaveValue(/port = 8080/);
+    await expect(
+      loaded(page, 'app.yaml を読み込みました。変換元をYAMLに切り替えました。')
+    ).toBeAttached();
+  });
+
+  test('複数ファイルのドロップは断る', async ({ page }) => {
+    await open(page, '/tools/json-formatter');
+    const input = page.getByLabel('入力', { exact: true });
+    const prevented = await input.evaluate((el) => {
+      const dt = new DataTransfer();
+      dt.items.add(new File(['1'], 'a.json'));
+      dt.items.add(new File(['2'], 'b.json'));
+      const drop = new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true });
+      el.dispatchEvent(drop);
+      return drop.defaultPrevented;
+    });
+    expect(prevented).toBe(true);
+    await expect(page.getByText('ファイルは1つずつドロップしてください。')).toBeVisible();
+    await expect(input).toHaveValue('');
   });
 });

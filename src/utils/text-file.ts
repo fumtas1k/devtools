@@ -40,7 +40,7 @@ export async function readTextFile(file: File, maxBytes: number): Promise<TextFi
   try {
     bytes = new Uint8Array(await file.arrayBuffer());
   } catch {
-    // フォルダや、選択後に削除・移動されたファイル
+    // 選択後に削除・移動されたファイルなど（フォルダは OS によって size 0 になり、上で空として断る）
     return { ok: false, message: 'ファイルを読み込めませんでした。' };
   }
 

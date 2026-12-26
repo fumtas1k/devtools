@@ -84,7 +84,11 @@ export function useTextFileInput({ maxBytes, onLoad }: Options) {
       if (files.length !== 1) {
         generation.current++;
         setStatus('');
-        setError('ファイルは1つずつドロップしてください。');
+        setError(
+          files.length === 0
+            ? 'ファイルを読み込めませんでした。'
+            : 'ファイルは1つずつドロップしてください。'
+        );
         return;
       }
       void load(files[0]);
