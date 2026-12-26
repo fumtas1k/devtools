@@ -1,5 +1,7 @@
 import { useRef, useState } from 'react';
 import { ActionButton } from '@/components/ui/ActionButton';
+import { SubmitShortcutHint } from '@/components/ui/SubmitShortcutHint';
+import { SUBMIT_SHORTCUT_KEYS, onSubmitShortcut } from '@/utils/submitShortcut';
 import { ClearButton } from '@/components/ui/ClearButton';
 import { CopyButton } from '@/components/ui/CopyButton';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';
@@ -110,6 +112,7 @@ export function WebAuthnDecoderTool() {
       <SampleInputGroup label="解析するレスポンスとRP ID">
         <InputField
           id="webauthn-response"
+          onKeyDown={onSubmitShortcut(() => void decode())}
           label="レスポンス JSON（必須）"
           stackHeaderOnMobile
           headerRight={
@@ -134,6 +137,7 @@ export function WebAuthnDecoderTool() {
         />
         <InputField
           id="webauthn-rp-id"
+          onKeyDown={onSubmitShortcut(() => void decode())}
           label="想定 RP ID（任意）"
           value={rpId}
           onChange={(value) => {
@@ -145,9 +149,14 @@ export function WebAuthnDecoderTool() {
         />
       </SampleInputGroup>
       <div className="flex flex-wrap items-center gap-3">
-        <ActionButton variant="primary" onClick={() => void decode()}>
+        <ActionButton
+          variant="primary"
+          onClick={() => void decode()}
+          aria-keyshortcuts={SUBMIT_SHORTCUT_KEYS}
+        >
           解析する
         </ActionButton>
+        <SubmitShortcutHint />
         {(input || rpId || result || error) && (
           <ClearButton onClick={clear} focusAfterClearId="webauthn-response" />
         )}

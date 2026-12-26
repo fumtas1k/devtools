@@ -1,5 +1,7 @@
 import { useSamlDecryption } from './useSamlDecryption';
 import { ActionButton } from '@/components/ui/ActionButton';
+import { SubmitShortcutHint } from '@/components/ui/SubmitShortcutHint';
+import { SUBMIT_SHORTCUT_KEYS, onSubmitShortcut } from '@/utils/submitShortcut';
 import { CopyButton } from '@/components/ui/CopyButton';
 import { InputField } from '@/components/ui/InputField';
 import { ToggleGroup } from '@/components/ui/ToggleGroup';
@@ -47,6 +49,7 @@ export function SamlDecryption({ xml, count }: { xml: string; count: number }) {
       </div>
       <InputField
         id="saml-private-key"
+        onKeyDown={onSubmitShortcut(decrypt, !running)}
         label="秘密鍵（PKCS#8 PEM）"
         value={key}
         onChange={(value) => {
@@ -59,10 +62,11 @@ export function SamlDecryption({ xml, count }: { xml: string; count: number }) {
         autoComplete="off"
         error={error || undefined}
       />
-      <div className="flex gap-2 flex-wrap">
-        <ActionButton onClick={decrypt} disabled={running}>
+      <div className="flex flex-wrap items-center gap-2">
+        <ActionButton onClick={decrypt} disabled={running} aria-keyshortcuts={SUBMIT_SHORTCUT_KEYS}>
           復号する
         </ActionButton>
+        <SubmitShortcutHint />
         {running && (
           <ActionButton onClick={reset} variant="secondary">
             キャンセル

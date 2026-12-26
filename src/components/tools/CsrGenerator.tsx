@@ -5,6 +5,8 @@ import { InputField } from '@/components/ui/InputField';
 import { BareInput } from '@/components/ui/BareInput';
 import { OutputField } from '@/components/ui/OutputField';
 import { ActionButton } from '@/components/ui/ActionButton';
+import { SubmitShortcutHint } from '@/components/ui/SubmitShortcutHint';
+import { SUBMIT_SHORTCUT_KEYS, onSubmitShortcut } from '@/utils/submitShortcut';
 import { RemoveButton } from '@/components/ui/RemoveButton';
 import { DownloadButton } from '@/components/ui/DownloadButton';
 import { FileInputButton } from '@/components/ui/FileInputButton';
@@ -121,6 +123,15 @@ export function CsrGenerator() {
     }
   }, [algorithm, rsaBits, ecCurve, subject, san]);
 
+  // Subject・SAN の入力欄からの Cmd/Ctrl+Enter。囲む要素で受けるので、入力欄以外（SAN の種別・削除・
+  // 追加ボタン）では反応させない（ボタン本来の操作を止めない）
+  const submitGenerate = onSubmitShortcut(() => void handleGenerate(), canGenerate && !generating);
+  const generateShortcut = (e: React.KeyboardEvent<HTMLElement>) => {
+    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
+      submitGenerate(e);
+    }
+  };
+
   const handleParse = useCallback(async (text: string) => {
     const generation = ++parseGeneration.current;
     setParseInput(text);
@@ -224,7 +235,7 @@ export function CsrGenerator() {
           </div>
 
           {/* Subject DN */}
-          <div className="grid gap-3 md:grid-cols-2">
+          <div className="grid gap-3 md:grid-cols-2" onKeyDown={generateShortcut}>
             {SUBJECT_FIELDS.map((f) => (
               <InputField
                 key={f.key}
@@ -239,7 +250,7 @@ export function CsrGenerator() {
           </div>
 
           {/* SAN */}
-          <fieldset className="space-y-2">
+          <fieldset className="space-y-2" onKeyDown={generateShortcut}>
             <legend className="caption font-bold">SAN（Subject Alternative Name）</legend>
             {san.map((entry, i) => {
               const ipError =
@@ -309,9 +320,11 @@ export function CsrGenerator() {
               onClick={handleGenerate}
               disabled={!canGenerate}
               loading={generating}
+              aria-keyshortcuts={SUBMIT_SHORTCUT_KEYS}
             >
               {generating ? '生成中…' : 'CSR と鍵ペアを生成'}
             </ActionButton>
+            <SubmitShortcutHint />
             {hasGenerateInput && (
               <ClearButton onClick={clearGenerate} focusAfterClearId="csr-subject-commonName" />
             )}
