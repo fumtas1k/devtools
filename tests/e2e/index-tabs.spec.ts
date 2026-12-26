@@ -413,6 +413,72 @@ test.describe('トップページ カテゴリタブ（production CSP 適用）'
     }
   });
 
+  test('タッチ端末でタップ後にスワイプしても、選択中のタブだけに下線が出る', async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: true,
+    });
+    try {
+      const page = await context.newPage();
+      const guard = await applyProductionCsp(page);
+      await page.goto('/');
+      await expect(page.locator('#panel-1')).toHaveJSProperty('inert', true);
+      // 前提: hover できない端末として評価されている。
+      expect(await page.evaluate(() => matchMedia('(hover: hover)').matches)).toBe(false);
+      const tabs = page.getByRole('tab');
+      await tabs.nth(1).tap();
+      await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
+      await tabs.nth(0).tap();
+      await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true');
+      await expect(page.locator('#panels')).toHaveJSProperty('scrollLeft', 0);
+      // 実機ではタップした要素に :hover が残る。エミュレーションで残らない場合に備えて明示的に乗せる。
+      const box = (await tabs.nth(0).boundingBox())!;
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      // スワイプ（パネルのスクロール）では :hover が動かないことを、スクロールと scrollend で再現する。
+      await page.evaluate(() => {
+        const panels = document.getElementById('panels')!;
+        panels.scrollTo({ left: panels.clientWidth * 2, behavior: 'instant' });
+        panels.dispatchEvent(new Event('scrollend'));
+      });
+      await expect(tabs.nth(2)).toHaveAttribute('aria-selected', 'true');
+      await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'false');
+      // 陽性対照: 旧タブに :hover が残った状態で判定している。
+      expect(await tabs.nth(0).evaluate((tab) => tab.matches(':hover'))).toBe(true);
+      // 色の transition が終わるまで待って判定する。
+      await expect
+        .poll(() =>
+          tabs.evaluateAll((items) =>
+            items
+              .filter((tab) => getComputedStyle(tab).borderBottomColor !== 'rgba(0, 0, 0, 0)')
+              .map((tab) => tab.textContent!.trim())
+          )
+        )
+        .toEqual(['コード・バーコード']);
+      guard.assertNoViolations();
+    } finally {
+      await context.close();
+    }
+  });
+
+  test('マウス操作の端末では未選択タブの hover で下線を出す', async ({ browser }) => {
+    await withProductionCsp(
+      browser,
+      '/',
+      async (page) => {
+        expect(await page.evaluate(() => matchMedia('(hover: hover)').matches)).toBe(true);
+        const tab = page.getByRole('tab').nth(1);
+        await expect(tab).toHaveAttribute('aria-selected', 'false');
+        await expect(tab).toHaveCSS('border-bottom-color', 'rgba(0, 0, 0, 0)');
+        await tab.hover();
+        await expect(tab).not.toHaveCSS('border-bottom-color', 'rgba(0, 0, 0, 0)');
+      },
+      { skipHydration: true }
+    );
+  });
+
   test('ホイール操作でも旧パネル内のフォーカスを新パネルへ移す', async ({ browser }) => {
     await withProductionCsp(
       browser,
