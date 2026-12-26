@@ -20,6 +20,7 @@ describe('toCsv', () => {
     const fields: FieldKey[] = ['name', 'age'];
     const csv = toCsv([rec], fields);
     expect(csv.charCodeAt(0)).toBe(0xfeff); // BOM
+    expect(csv.charCodeAt(1)).not.toBe(0xfeff); // BOM は 1 つだけ
     const body = csv.slice(1);
     expect(body.split(/\r?\n/)[0]).toBe('氏名,年齢');
     expect(body).toContain('佐藤 大翔');
