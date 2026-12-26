@@ -194,8 +194,9 @@ function UuidInspector() {
           )
         }
       />
-      {/* 読み上げは 1 行の要約だけにする（ui-conventions 2.5） */}
-      <p className="sr-only" role="status">
+      {/* 読み上げは 1 行の要約だけにする（ui-conventions 2.5）。生成結果の role="status" と
+         区別するため role は付けず aria-live だけの常設領域にする（a11y-live-region.spec の陽性対照） */}
+      <p className="sr-only" aria-live="polite" aria-atomic="true">
         {result?.ok
           ? `${result.version === null ? 'バージョンなし' : `UUID v${result.version}`}${
               result.timestamp ? `、タイムスタンプ ${result.timestamp.iso}` : ''
