@@ -36,6 +36,7 @@ const STATIC_PAGES = [
  * 検査から外す要素（ツール slug → セレクタ）。足すときは理由を書き、docs/decisions.md [207] にも記録する。
  * - contrast-matrix: 各セルの「サンプル」は、入力された色の組み合わせがどう見えるかを示す見本で、
  *   コントラストが足りない組み合わせを見せること自体が目的。比率と AA / AAA の判定は同じセルに文字で出している
+ *   （exclude は中の要素を全ルールから外すので、見本の中には操作できる要素や情報を置かない前提）
  */
 const EXCLUDES: Record<string, string[]> = {
   'contrast-matrix': ['[data-cell-preview]'],

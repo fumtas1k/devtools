@@ -164,7 +164,15 @@ export function ContrastMatrixTool() {
           有効な色を 2 つ以上入力するとマトリクスが表示されます。
         </p>
       ) : (
-        <div className="overflow-x-auto">
+        // 狭い画面では横にスクロールする。表の中に操作できる要素がないため、キーボードで
+        // スクロールできるよう領域自体をフォーカス可能にする（WCAG 2.1.1、axe の
+        // scrollable-region-focusable。#1091）
+        <div
+          className="overflow-x-auto"
+          role="region"
+          aria-label="コントラスト比マトリクス"
+          tabIndex={0}
+        >
           <table className="border-collapse">
             <caption className="sr-only">行が前景色、列が背景色のコントラスト比マトリクス</caption>
             <thead>
