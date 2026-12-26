@@ -109,6 +109,7 @@ test.describe('JSON / CSV 変換（production CSP 適用）', () => {
       await expect(downloadBtn).toBeEnabled({ timeout: 3000 });
     });
   });
+
   test('JSON → CSV: ダウンロードした CSV は UTF-8 BOM 付きで、画面の出力には BOM が付かない（CSP 違反なし）', async ({
     browser,
   }) => {
@@ -126,9 +127,9 @@ test.describe('JSON / CSV 変換（production CSP 適用）', () => {
       expect(download.suggestedFilename()).toBe('output.csv');
       const bytes = fs.readFileSync((await download.path())!);
 
-      // 先頭 3 バイトが UTF-8 BOM（EF BB BF）で、その直後から CSV 本文が始まる
+      // 先頭 3 バイトが UTF-8 BOM（EF BB BF）で、その直後から CSV 本文（CRLF のまま）が始まる
       expect(Array.from(bytes.subarray(0, 3))).toEqual([0xef, 0xbb, 0xbf]);
-      expect(bytes.subarray(3).toString('utf8')).toMatch(/^id,name\r?\n1,太郎$/);
+      expect(bytes.subarray(3).toString('utf8')).toBe('id,name\r\n1,太郎');
     });
   });
 });
