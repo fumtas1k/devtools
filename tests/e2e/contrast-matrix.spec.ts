@@ -11,6 +11,28 @@ test.describe('コントラスト比マトリクス', () => {
     });
   });
 
+  test('スマホ幅でマトリクスの横スクロール領域にキーボードでフォーカスできる（#1091・CSP 違反なし）', async ({
+    browser,
+  }) => {
+    await withProductionCsp(
+      browser,
+      '/tools/contrast-matrix',
+      async (page) => {
+        const region = page.getByRole('region', { name: 'コントラスト比マトリクス' });
+        // 横にはみ出している（スクロールが必要な状態）ことを前提として確かめる
+        expect(await region.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+        await region.focus();
+        await expect(region).toBeFocused();
+        // DADS のフォーカスリング（focus-inset で内側に描く outline）が出る
+        await expect(region).toHaveCSS('outline-style', 'solid');
+        await expect(region).toHaveCSS('outline-offset', '-4px');
+        await page.keyboard.press('ArrowRight');
+        await expect.poll(() => region.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+      },
+      { contextOptions: { viewport: { width: 390, height: 844 }, hasTouch: true } }
+    );
+  });
+
   test('色を追加するとマトリクスの列・行が増える（CSP 違反なし）', async ({ browser }) => {
     await withProductionCsp(browser, '/tools/contrast-matrix', async (page) => {
       // 初期行数（thead + 4 tbody 行 = 5 行）を取得

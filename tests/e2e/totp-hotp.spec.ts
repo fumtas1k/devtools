@@ -30,6 +30,15 @@ test.describe('TOTP/HOTP ジェネレータ（production CSP 適用）', () => {
     });
   });
 
+  test('残り時間のバーに accessible name が付いている（#1091・CSP 違反なし）', async ({
+    browser,
+  }) => {
+    await withProductionCsp(browser, '/tools/totp-hotp', async (page) => {
+      await page.getByLabel('Base32 シークレット').fill(RFC_SECRET_BASE32);
+      await expect(page.getByRole('progressbar', { name: 'コードの残り時間' })).toHaveCount(1);
+    });
+  });
+
   test('TOTP モードで生成されるコードが 6 桁であることを確認する（CSP 違反なし）', async ({
     browser,
   }) => {

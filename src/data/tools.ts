@@ -107,7 +107,8 @@ const toolEntries: Tool[] = [
   {
     slug: 'base64',
     name: 'Base64 エンコード/デコード',
-    description: 'テキストと Base64 を相互変換します。標準・URL-safe 両形式に対応',
+    description:
+      'テキスト・ファイルと Base64 を相互変換します。標準・URL-safe・Data URI に対応し、バイナリは 16 進表示・保存できます',
     category: 'encode',
     yomi: 'べーすろくじゅうよんえんこーど',
   },

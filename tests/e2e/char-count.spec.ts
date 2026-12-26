@@ -97,6 +97,9 @@ test.describe('文字カウント', () => {
     await expect(page.getByText('任意上限')).toBeVisible();
     // 3 progressbar が見える (X/Bluesky/任意上限 用)
     await expect(page.getByRole('progressbar')).toHaveCount(3);
+    // 各 progressbar はカードの見出しを accessible name に持つ (#1091 の axe 検査で検出)
+    await expect(page.getByRole('progressbar', { name: 'X (旧 Twitter)' })).toHaveCount(1);
+    await expect(page.getByRole('progressbar', { name: 'Bluesky' })).toHaveCount(1);
   });
 
   test('PC viewport (1280x800): SNS カード 3 枚が横並びになる', async ({ page }) => {

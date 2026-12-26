@@ -68,6 +68,10 @@ export function ToggleChips<T>({
                 {opt.token}
               </span>
             )}
+            {/* 文字トークンとラベルの間の空白。inline-flex なので見た目は変わらないが、
+                可視テキストが「uUnicode」のように連結されて aria-label（「u: Unicode」）に
+                含まれない状態を避ける（WCAG 2.5.3、axe の label-content-name-mismatch。#1091） */}
+            {opt.token != null && ' '}
             <span className="toggle-chip__label">{opt.label}</span>
             {countVal > 0 && (
               <span className="toggle-chip__count" aria-hidden="true">
