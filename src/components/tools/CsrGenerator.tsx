@@ -1,5 +1,5 @@
 // src/components/tools/CsrGenerator.tsx
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import { ToggleGroup } from '@/components/ui/ToggleGroup';
 import { InputField } from '@/components/ui/InputField';
 import { BareInput } from '@/components/ui/BareInput';
@@ -8,6 +8,7 @@ import { ActionButton } from '@/components/ui/ActionButton';
 import { RemoveButton } from '@/components/ui/RemoveButton';
 import { DownloadButton } from '@/components/ui/DownloadButton';
 import { FileInputButton } from '@/components/ui/FileInputButton';
+import { ClearButton } from '@/components/ui/ClearButton';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';
 import { NotificationBanner } from '@/components/ui/NotificationBanner';
 import { ChipLabel } from '@/components/ui/ChipLabel';
@@ -71,10 +72,17 @@ export function CsrGenerator() {
   // --- 解析モードの状態 ---
   const [parseInput, setParseInput] = useState('');
   const [parseResult, setParseResult] = useState<CsrParseResult | null>(null);
+  // 非同期の生成・解析の途中でクリアや再入力があったら、古い結果を反映しない
+  const genGeneration = useRef(0);
+  const parseGeneration = useRef(0);
 
   const switchMode = (next: Mode) => {
     setMode(next);
-    // モード切替で入力・結果をリセット（操作種別が変わるため。ui-conventions.md 2.4）
+    // モード切替で入力・結果をリセット（操作種別が変わるため。ui-conventions.md 2.4）。
+    // 途中の生成・解析の結果も反映しない
+    genGeneration.current++;
+    parseGeneration.current++;
+    setGenerating(false);
     setGenResult(null);
     setGenError(null);
     setParseResult(null);
@@ -90,6 +98,7 @@ export function CsrGenerator() {
     !hasInvalidIpSan;
 
   const handleGenerate = useCallback(async () => {
+    const generation = ++genGeneration.current;
     setGenerating(true);
     setGenError(null);
     setGenResult(null);
@@ -102,29 +111,52 @@ export function CsrGenerator() {
         san: san.filter((e) => e.value.trim() !== ''),
       };
       const result = await generateCsr(params);
+      if (generation !== genGeneration.current) return;
       setGenResult(result);
     } catch (err) {
+      if (generation !== genGeneration.current) return;
       setGenError(err instanceof Error ? err.message : '生成中にエラーが発生しました。');
     } finally {
-      setGenerating(false);
+      if (generation === genGeneration.current) setGenerating(false);
     }
   }, [algorithm, rsaBits, ecCurve, subject, san]);
 
   const handleParse = useCallback(async (text: string) => {
+    const generation = ++parseGeneration.current;
     setParseInput(text);
     if (!text.trim()) {
       setParseResult(null);
       return;
     }
     const result = await parseCsr(text);
+    if (generation !== parseGeneration.current) return;
     setParseResult(result);
   }, []);
+
+  // 生成モードのクリア: Subject・SAN・結果を消す（鍵の方式・長さは設定として残す）
+  const clearGenerate = () => {
+    genGeneration.current++;
+    setSubject(EMPTY_SUBJECT);
+    setSan([{ type: 'dns', value: '' }]);
+    setGenResult(null);
+    setGenError(null);
+    setGenerating(false);
+  };
+  const hasGenerateInput =
+    Object.values(subject).some((v) => v !== '') ||
+    san.some((e) => e.value !== '') ||
+    san.length > 1 ||
+    genResult !== null ||
+    genError !== null;
 
   const handleFile = useCallback(
     async (e: React.ChangeEvent<HTMLInputElement>) => {
       const file = e.target.files?.[0];
       if (!file) return;
+      const generation = parseGeneration.current;
       const text = await file.text();
+      // 読み込み中にクリア・再入力・モード切替があったら、読み終わった内容で上書きしない
+      if (generation !== parseGeneration.current) return;
       await handleParse(text);
       e.target.value = '';
     },
@@ -270,14 +302,19 @@ export function CsrGenerator() {
             </button>
           </fieldset>
 
-          <ActionButton
-            variant="primary"
-            onClick={handleGenerate}
-            disabled={!canGenerate}
-            loading={generating}
-          >
-            {generating ? '生成中…' : 'CSR と鍵ペアを生成'}
-          </ActionButton>
+          <div className="flex flex-wrap items-center gap-3">
+            <ActionButton
+              variant="primary"
+              onClick={handleGenerate}
+              disabled={!canGenerate}
+              loading={generating}
+            >
+              {generating ? '生成中…' : 'CSR と鍵ペアを生成'}
+            </ActionButton>
+            {hasGenerateInput && (
+              <ClearButton onClick={clearGenerate} focusAfterClearId="csr-subject-commonName" />
+            )}
+          </div>
           {!canGenerate && (
             <p className="caption text-muted">CN または SAN を1つ以上入力してください。</p>
           )}
@@ -344,6 +381,12 @@ export function CsrGenerator() {
               ファイルを選択
             </FileInputButton>
             <span className="caption text-muted">.csr / .pem / .der</span>
+            {(parseInput || parseResult) && (
+              <ClearButton
+                onClick={() => void handleParse('')}
+                focusAfterClearId="csr-parse-input"
+              />
+            )}
           </div>
 
           {parseResult?.error && <ErrorMessage message={parseResult.error} variant="block" />}

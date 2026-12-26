@@ -3,6 +3,7 @@ import { ActionButton } from '@/components/ui/ActionButton';
 import { RemoveButton } from '@/components/ui/RemoveButton';
 import { BareInput } from '@/components/ui/BareInput';
 import { InputField } from '@/components/ui/InputField';
+import { ClearButton } from '@/components/ui/ClearButton';
 import { OutputField } from '@/components/ui/OutputField';
 import { Section } from '@/components/ui/Section';
 import { Select } from '@/components/ui/Select';
@@ -139,6 +140,14 @@ export function DsnBuilderTool() {
         resize
         placeholder="postgresql://user:password@host:5432/dbname?sslmode=require"
         onSampleClick={handleSampleClick}
+        headerRight={
+          (uriText ||
+            error !== null ||
+            !isEmptyModel(model) ||
+            model.scheme !== EMPTY_MODEL.scheme) && (
+            <ClearButton onClick={() => handleUriChange('')} focusAfterClearId="dsn-uri" />
+          )
+        }
         error={error ?? undefined}
         hint="入力した接続文字列はブラウザ外に送信されません"
       />

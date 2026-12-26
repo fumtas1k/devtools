@@ -22,6 +22,7 @@ import { ActionButton } from '@/components/ui/ActionButton';
 import { DownloadButton } from '@/components/ui/DownloadButton';
 import { DownloadButtonGroup } from '@/components/ui/DownloadButtonGroup';
 import { RemoveButton } from '@/components/ui/RemoveButton';
+import { ClearButton } from '@/components/ui/ClearButton';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';
 import {
   downloadSvg as downloadSvgFile,
@@ -67,6 +68,17 @@ function BarcodeCard({ cardId, index, canRemove, onRemove, onSvgChange }: Barcod
   const [downloadError, setDownloadError] = useState('');
 
   const inputId = `gtin-input-${cardId}`;
+
+  // このカードの GTIN と AI フィールドを初期状態に戻す（バーコードは effect が消す）
+  const clearCard = () => {
+    setGtinInput('');
+    setGtinError('');
+    setAiFields(DEFAULT_AI_FIELDS);
+  };
+  const hasCardInput =
+    gtinInput !== '' ||
+    aiFields.length !== DEFAULT_AI_FIELDS.length ||
+    aiFields.some((f, i) => f.value !== '' || f.ai !== DEFAULT_AI_FIELDS[i].ai);
 
   // useMemo で参照安定化。inline で都度生成すると useEffect deps が render 毎に
   // 「変化」と判定され、setDownloadError('') が PNG 失敗直後にも走って
@@ -248,6 +260,15 @@ function BarcodeCard({ cardId, index, canRemove, onRemove, onSvgChange }: Barcod
           error={gtinError || undefined}
           hint={`${gtinInput.length} / 13 桁`}
           onSampleClick={() => handleGtinInput(sampleGtin)}
+          headerRight={
+            hasCardInput && (
+              <ClearButton
+                onClick={clearCard}
+                focusAfterClearId={inputId}
+                ariaLabel={`バーコード ${index + 1} をクリア`}
+              />
+            )
+          }
           mono
         />
 
