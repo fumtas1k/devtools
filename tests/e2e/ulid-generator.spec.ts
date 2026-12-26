@@ -97,6 +97,47 @@ test.describe('ULID生成（production CSP 適用）', () => {
     });
   });
 
+  test('既存の ULID を解析してタイムスタンプを表示する（CSP 違反なし）', async ({ browser }) => {
+    await withProductionCsp(browser, '/tools/ulid-generator', async (page) => {
+      const input = page.getByRole('textbox', { name: 'ULID', exact: true });
+      await page.getByRole('button', { name: 'サンプルを入力' }).click();
+      await expect(input).toHaveValue('01ARZ3NDEKTSV4RRFFQ69G5FAV');
+
+      const result = page.getByLabel('ULID の解析結果');
+      await expect(result).toContainText('2016-07-30T23:54:10.259Z');
+      await expect(result).toContainText('1469922850259');
+      await expect(result).toContainText('TSV4RRFFQ69G5FAV');
+
+      // 小文字でも同じ時刻に読める
+      await input.fill('01arz3ndektsv4rrffq69g5fav');
+      await expect(result).toContainText('01ARZ3NDEKTSV4RRFFQ69G5FAV');
+      await expect(result).toContainText('2016-07-30T23:54:10.259Z');
+
+      await page.getByRole('button', { name: 'クリア' }).click();
+      await expect(input).toHaveValue('');
+      await expect(result).toHaveCount(0);
+    });
+  });
+
+  test('不正な ULID は理由を示すエラーを出す（CSP 違反なし）', async ({ browser }) => {
+    await withProductionCsp(browser, '/tools/ulid-generator', async (page) => {
+      const input = page.getByRole('textbox', { name: 'ULID', exact: true });
+
+      await input.fill('01ARZ3NDEK');
+      await expect(page.getByRole('alert')).toHaveText('ULID は 26 文字です（入力は 10 文字）');
+      await expect(input).toHaveAttribute('aria-invalid', 'true');
+
+      await input.fill('01ARZ3NDEKTSV4RRFFQ69G5FAU');
+      await expect(page.getByRole('alert')).toContainText('使えない文字が含まれています: U');
+
+      await input.fill('017f22e2-79b0-7cc3-98c4-dc0c0c07398f');
+      await expect(page.getByRole('alert')).toHaveText(
+        'UUID の形式です。UUID 生成ツールで解析できます'
+      );
+      await expect(page.getByLabel('ULID の解析結果')).toHaveCount(0);
+    });
+  });
+
   // 陽性対照 — ゲート自体の動作確認
   test('applyProductionCsp は実際に CSP 違反を捕捉する（ゲート自体の動作確認）', async ({
     browser,
