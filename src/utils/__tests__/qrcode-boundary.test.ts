@@ -66,7 +66,7 @@ describe('escapeXmlText', () => {
     `<svg xmlns="http://www.w3.org/2000/svg"><title>QRコード: ${text}</title></svg>`;
   const parse = (svg: string) => new DOMParser().parseFromString(svg, 'image/svg+xml');
   const isWellFormed = (svg: string) => parse(svg).getElementsByTagName('parsererror').length === 0;
-  const input = 'a\u001bb\u000cc\u0000d\uFFFEe\uD800f\t\n😀&<>"\'';
+  const input = 'a\u001bb\u000cc\u0000d\uFFFEe\uD800f\uDC00\uD800\t\n😀&<>"\'';
 
   it('陽性対照: 制御文字をそのまま入れた SVG は XML として不正になる', () => {
     expect(isWellFormed(titleSvg('a\u001bb'))).toBe(false);

@@ -207,7 +207,7 @@ Header・Payload の JSON をパースし（JSON オブジェクトのみ受け�
 
 テキスト / URL から QR コードを生成する。生成は `qrcode-generator` を使うが、直接 import せず `@/utils/qrcode` のパッチ済みモジュールを介す。このパッチは `qrcode.stringToBytes` を `TextEncoder`（UTF-8）で上書きし、ライブラリ既定の ISO-8859-1 相当では壊れる日本語（マルチバイト文字）を正しくエンコードできるようにしている。型番（version）は `0` を渡してデータ量から自動決定する。
 
-出力は SVG。アクセシビリティのため `role="img"` と `<title>QRコード: …</title>` を SVG 先頭に注入する（`aria-label` は付けない。付けると ARIA の名前計算で `<title>` が除外され URL 等の本文が読まれなくなるため）。`<title>` に入れる本文は `escapeXmlText`（`@/utils/qrcode`）で XML 1.0 で使えない文字（タブ・改行以外の制御文字など）を取り除いてから実体参照化し、XSS の二次防衛線も兼ねる。制御文字が残ると、SVG 保存したファイルが XML として不正になるため（issue #1097）。
+出力は SVG。アクセシビリティのため `role="img"` と `<title>QRコード: …</title>` を SVG 先頭に注入する（`aria-label` は付けない。付けると ARIA の名前計算で `<title>` が除外され URL 等の本文が読まれなくなるため）。`<title>` に入れる本文は `escapeXmlText`（`@/utils/qrcode`）で XML 1.0 で使えない文字（タブ・改行・復帰以外の制御文字など）を取り除いてから実体参照化し、XSS の二次防衛線も兼ねる。制御文字が残ると、SVG 保存したファイルが XML として不正になるため（issue #1097）。
 
 SVG と PNG でダウンロードできる。PNG は `withQrPixelSize` で viewBox の整数倍（最小 256px）の width/height を付けてから `svgContentToPngBlob`（白背景・Retina x2）で変換する。プレビューの表示サイズ（200px）から変換すると 1 モジュールが端数ピクセルになり、セル境界が灰色に滲むため。
 
