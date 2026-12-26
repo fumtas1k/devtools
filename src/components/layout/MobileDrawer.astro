@@ -2,6 +2,7 @@
 import { tools, categoryLabel, categories } from '@/data/tools';
 import ToolIcon from '@/components/ui/ToolIcon.astro';
 import ToolMenuSearch from '@/components/layout/ToolMenuSearch.astro';
+import ToolShortcuts from '@/components/layout/ToolShortcuts.astro';
 import { buildSearchText } from '@/utils/tool-search';
 
 interface Props {
@@ -47,6 +48,7 @@ const { currentSlug } = Astro.props;
   <!-- ツール一覧 -->
   <nav aria-label="ツール一覧" data-tool-menu>
     <ToolMenuSearch inputId="drawer-tool-search" listId="drawer-tool-list" />
+    <ToolShortcuts currentSlug={currentSlug} listId="drawer-tool-list" />
     <div id="drawer-tool-list">
       {categories.map((cat) => <div class="mb-6" data-menu-category>
         <h2 class="mb-2 px-3 font-bold uppercase caption-wide text-muted">

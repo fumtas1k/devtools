@@ -1,0 +1,86 @@
+---
+/**
+ * サイドバー・モバイルドロワーのツール一覧の上に出す「お気に入り」「最近使ったツール」
+ * （Issue #1090、docs/decisions.md [211]）。
+ * 中身は localStorage の slug から、同じメニューのツール一覧（listId）のリンクを複製して作る。
+ * 開いているツール自身と、お気に入りと重なる最近使ったツールは出さない。空のまとまりは隠す。
+ * ツール検索中は ToolMenuSearch が [data-menu-shortcuts] ごと隠す。
+ */
+interface Props {
+  currentSlug?: string;
+  /** 複製元のツール一覧の id */
+  listId: string;
+}
+
+const { currentSlug, listId } = Astro.props;
+---
+
+<div data-menu-shortcuts data-current-slug={currentSlug} data-list-id={listId}>
+  <div class="mb-6" data-shortcut-group="favorites" hidden>
+    <h2 class="mb-2 px-3 font-bold uppercase caption-wide text-muted">お気に入り</h2>
+    <ul></ul>
+  </div>
+  <div class="mb-6" data-shortcut-group="recent" hidden>
+    <h2 class="mb-2 px-3 font-bold uppercase caption-wide text-muted">最近使ったツール</h2>
+    <ul></ul>
+  </div>
+</div>
+
+<script>
+  import { getFavorites, getRecent, isValidSlug, TOOL_PREFS_CHANGE_EVENT } from '@/utils/toolPrefs';
+
+  /** メニューに出す最近使ったツールの件数（開いているツールを除いた後） */
+  const MAX_MENU_RECENT = 5;
+
+  function fillGroup(root: HTMLElement, name: string, slugs: readonly string[], list: HTMLElement) {
+    const group = root.querySelector<HTMLElement>(`[data-shortcut-group="${name}"]`);
+    const ul = group?.querySelector('ul');
+    if (!group || !ul) return;
+    const items: HTMLLIElement[] = [];
+    for (const slug of slugs) {
+      // isValidSlug で英小文字・数字・ハイフンだけに限っているので、セレクタに埋め込んでも壊れない
+      if (!isValidSlug(slug)) continue;
+      const source = list.querySelector<HTMLAnchorElement>(`a[href="/tools/${slug}"]`);
+      if (!source) continue;
+      const link = source.cloneNode(true) as HTMLAnchorElement;
+      link.removeAttribute('aria-current');
+      const li = document.createElement('li');
+      li.append(link);
+      items.push(li);
+    }
+    ul.replaceChildren(...items);
+    group.hidden = items.length === 0;
+  }
+
+  function render(root: HTMLElement) {
+    const list = document.getElementById(root.dataset.listId ?? '');
+    if (!list) return;
+    const current = root.dataset.currentSlug;
+    const favorites = getFavorites();
+    const favoriteSet = new Set(favorites);
+    fillGroup(
+      root,
+      'favorites',
+      favorites.filter((slug) => slug !== current),
+      list
+    );
+    fillGroup(
+      root,
+      'recent',
+      getRecent()
+        .filter((slug) => slug !== current && !favoriteSet.has(slug))
+        .slice(0, MAX_MENU_RECENT),
+      list
+    );
+  }
+
+  const roots = Array.from(document.querySelectorAll<HTMLElement>('[data-menu-shortcuts]'));
+  const renderAll = () => roots.forEach(render);
+  renderAll();
+  window.addEventListener(TOOL_PREFS_CHANGE_EVENT, renderAll);
+  window.addEventListener('storage', renderAll);
+  // 戻る・進むで bfcache から戻ったときは読み込み時の描画が古いので描き直す
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted) renderAll();
+  });
+</script>
