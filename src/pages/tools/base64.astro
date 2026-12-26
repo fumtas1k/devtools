@@ -12,7 +12,7 @@ const tool = tools.find((t) => t.slug === 'base64')!;
 
   <ToolInfoSection>
     <p class="tool-info-body">
-      テキストを Base64 形式にエンコード、またはデコードします。
+      テキストやファイルを Base64 形式にエンコード、またはデコードします。
       外部サーバーへの送信は一切なく、すべての処理はブラウザ内で完結します。
     </p>
     <h3 class="mb-2 mt-4 tool-info-heading">標準 Base64 と URL-safe Base64 の違い</h3>
@@ -25,6 +25,18 @@ const tool = tools.find((t) => t.slug === 'base64')!;
         <strong>URL-safe Base64</strong>: <code>+</code> → <code>-</code>、<code>/</code> →
         <code>_</code> に置換し、パディング（<code>=</code>）を除去。URL
         やファイル名に安全に使用できる
+      </li>
+    </ul>
+    <h3 class="mb-2 mt-4 tool-info-heading">ファイル・画像（Data URI）</h3>
+    <ul class="list-inside list-disc space-y-1 tool-info-list">
+      <li>
+        エンコードでは 5 MB（5,242,880 バイト）までのファイルを選べます。出力を「Data URI」にすると
+        <code>data:image/png;base64,...</code> の形で出力します（常に標準 Base64）
+      </li>
+      <li>
+        デコードでは Data URI もそのまま貼り付けられます。テキストにならないデータは 16
+        進で表示し、「ファイルに保存」でダウンロードできます。PNG・JPEG・GIF・WebP
+        はプレビューも表示します
       </li>
     </ul>
     <h3 class="mb-2 mt-4 tool-info-heading">ユースケース</h3>
