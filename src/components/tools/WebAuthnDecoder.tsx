@@ -68,6 +68,8 @@ export function WebAuthnDecoderTool() {
     invalidate();
     setInput('');
     setRpId('');
+    // 押したクリアボタンは消えるので、フォーカスを入力欄へ移す。
+    document.getElementById('webauthn-response')?.focus();
   }
   function sample(kind: keyof typeof SAMPLES) {
     invalidate();

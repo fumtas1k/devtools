@@ -83,7 +83,7 @@ export function describePublicKey({ publicKey }: AttestedCredential): string {
   const { alg, kty, crv } = publicKey;
   const parts = [
     alg === null
-      ? 'アルゴリズム不明（alg なし）'
+      ? 'アルゴリズム不明（alg がないか整数以外）'
       : `${COSE_ALGORITHMS[alg] ?? '未登録のアルゴリズム'}（COSE ${alg}）`,
   ];
   if (kty !== null) parts.push(COSE_KEY_TYPES[kty] ?? `kty ${kty}`);

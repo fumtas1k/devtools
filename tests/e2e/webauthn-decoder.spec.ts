@@ -18,7 +18,9 @@ test('合成登録・認証レスポンスと RP ID を解析する', async ({ p
   await expect(result).toContainText('UV（ユーザー検証）: あり');
   await expect(result).toContainText('BE（バックアップ可能）: あり');
   await expect(result).toContainText('BS（バックアップ済み）: あり');
-  await expect(result).toContainText('none');
+  const row = (label: string) =>
+    result.locator('div').filter({ has: page.getByRole('term').getByText(label, { exact: true }) });
+  await expect(row('attestation の fmt').getByRole('definition')).toHaveText('none');
   await expect(result).toContainText('c3ludGhldGljLWNoYWxsZW5nZS0wMTIzNDU2Nzg5YWI');
   await expect(result).toContainText('wMHCw8TFxsfIycrLzM3Ozw');
   await expect(result).toContainText('00112233-4455-6677-8899-aabbccddeeff');
@@ -32,7 +34,9 @@ test('合成登録・認証レスポンスと RP ID を解析する', async ({ p
   await page.getByLabel('想定 RP ID（任意）').fill('other.test');
   await page.getByRole('button', { name: '解析する' }).click();
   await expect(result).toContainText('webauthn.get');
-  await expect(result).toContainText('credential ID（レスポンスの id）');
+  await expect(row('credential ID（レスポンスの id）').getByRole('definition')).toHaveText(
+    'wMHCw8TFxsfIycrLzM3Ozw'
+  );
   await expect(result).not.toContainText('AAGUID');
   await expect(result.getByText('不一致', { exact: true })).toBeVisible();
 });
@@ -56,6 +60,7 @@ test('解析結果をテキストでコピーし、クリアで入力と結果�
   await expect(inputs.getByLabel('想定 RP ID（任意）')).toHaveValue('');
   await expect(result).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'クリア' })).toHaveCount(0);
+  await expect(inputs.getByLabel('レスポンス JSON（必須）')).toBeFocused();
 });
 
 test('スマホではレスポンスのラベル直下にサンプル2つをまとめる', async ({ page }) => {

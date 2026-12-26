@@ -46,7 +46,7 @@ describe('WebAuthn 解析結果の整形', () => {
     );
     expect(
       describePublicKey({ ...credential, publicKey: { kty: null, alg: null, crv: null } })
-    ).toBe('アルゴリズム不明（alg なし）');
+    ).toBe('アルゴリズム不明（alg がないか整数以外）');
   });
 
   it('登録レスポンスでは fmt・credential ID・AAGUID・公開鍵の方式を並べる', () => {

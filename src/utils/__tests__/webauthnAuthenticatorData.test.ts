@@ -110,6 +110,20 @@ describe('authenticatorData の受動的な読み取り', () => {
     const long = [...full];
     long[53] = 0xff;
     expect(() => decodeAuthenticatorData(encoded(long))).toThrow('credential ID');
+    // 上限 1023 を超える（残りのバイト数は足りている）
+    const over = [
+      ...authenticator(0x5d),
+      ...AAGUID,
+      0x04,
+      0x00,
+      ...Array(1024).fill(1),
+      ...EC2_KEY,
+    ];
+    expect(() => decodeAuthenticatorData(encoded(over))).toThrow('credential ID');
+    const max = [...authenticator(0x5d), ...AAGUID, 0x03, 0xff, ...Array(1023).fill(1), ...EC2_KEY];
+    expect(decodeAuthenticatorData(encoded(max)).attestedCredential!.credentialId).toHaveLength(
+      1023
+    );
     // 公開鍵がない、map ではない、キーの重複
     expect(() => decodeAuthenticatorData(encoded(full.slice(0, 37 + 18 + 3)))).toThrow(
       'credentialPublicKey'

@@ -54,13 +54,15 @@ function bytesFromBase64Url(value: string): Uint8Array {
 const FLAG_AT = 0x40;
 /** AAGUID 16 バイト + credentialIdLength 2 バイト。 */
 const ATTESTED_HEADER_LENGTH = 18;
+/** WebAuthn L3 の credentialIdLength の上限。 */
+const MAX_CREDENTIAL_ID_LENGTH = 1023;
 
 function readAttestedCredential(bytes: Uint8Array): AttestedCredential {
   if (bytes.length < 37 + ATTESTED_HEADER_LENGTH)
     throw new Error('attestedCredentialData が短すぎます。');
   const idLength = (bytes[53] << 8) | bytes[54];
   const idStart = 37 + ATTESTED_HEADER_LENGTH;
-  if (idLength === 0 || idLength > bytes.length - idStart)
+  if (idLength === 0 || idLength > MAX_CREDENTIAL_ID_LENGTH || idLength > bytes.length - idStart)
     throw new Error('credential ID の長さが不正です。');
   const keyStart = idStart + idLength;
   if (keyStart >= bytes.length) throw new Error('credentialPublicKey がありません。');
