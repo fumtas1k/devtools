@@ -74,6 +74,7 @@
 | `@astrojs/check`            | Astro/TypeScript 型チェック（devDependency）                                                                       | 開発ツール共通                           |
 | `typescript`                | TypeScript コンパイラ（devDependency）                                                                             | 開発ツール共通                           |
 | `@playwright/test`          | E2Eリグレッションテスト（devDependency）                                                                           | 開発ツール共通                           |
+| `@axe-core/playwright`      | 全ページの自動アクセシビリティ検査（axe-core、devDependency / #1091）                                              | E2E                                      |
 | `@vitest/coverage-v8`       | テストカバレッジ測定（devDependency）                                                                              | 開発ツール共通                           |
 | `@noble/hashes`             | 5種類のハッシュをブラウザ内で逐次計算。DOM テストの optional peer も満たす                                         | ハッシュ生成・DOM テスト                 |
 | `github-slugger`            | `docs/tools.md` の目次アンカー検証（devDependency）                                                                | meta テスト                              |
