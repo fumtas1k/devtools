@@ -156,6 +156,7 @@ devtools/
     │   │   ├── ErrorMessage.tsx
     │   │   ├── InputField.tsx
     │   │   ├── OutputField.tsx          # 出力カード共通UI（ラベル＋CopyButton＋readOnly textarea）
+    │   │   ├── RelatedTools.astro       # ツールページ末尾の関連ツール（docs/decisions.md [210]）
     │   │   ├── Select.tsx               # ジェネリックセレクトボックス
     │   │   ├── ToggleGroup.tsx
     │   │   └── ToolIcon.astro           # slug → SVG アイコンマッピング
@@ -216,7 +217,8 @@ devtools/
     │       ├── contrast-matrix.astro
     │       └── dummy-personal-data.astro
     ├── data/
-    │   └── tools.ts
+    │   ├── tools.ts                     # ツール一覧と関連ツールのまとまり（relatedToolGroups）
+    │   └── __tests__/                   # 関連ツールのまとまりの整合性テスト
     ├── hooks/
     │   ├── useClampedInput.ts  # 数値入力の min/max クランプ
     │   ├── useCodec.ts         # 入力→デバウンス→変換→出力＋エラーの共通フック

@@ -1,0 +1,40 @@
+---
+import ToolIcon from '@/components/ui/ToolIcon.astro';
+import { getRelatedTools } from '@/data/tools';
+
+interface Props {
+  slug: string;
+}
+
+const { slug } = Astro.props;
+// 関連づけは src/data/tools.ts の relatedToolGroups（docs/decisions.md [210]）。無ければ何も出さない
+const related = getRelatedTools(slug);
+---
+
+{related.length > 0 && <nav aria-labelledby="related-tools-heading" class="mt-10">
+  <h2 id="related-tools-heading" class="mb-3 tool-info-heading">関連ツール</h2>
+  <ul class="grid gap-3 sm:grid-cols-2">
+    {related.map((tool) => <li>
+      <a
+        href={`/tools/${tool.slug}`}
+        class="related-tool focus-inset flex min-h-11 items-center gap-3 rounded-lg px-4 py-3 bg-default border border-default hover-bg-subtle"
+      >
+        <ToolIcon slug={tool.slug} size={20} class="shrink-0 text-primary" />
+        <span class="related-tool-name font-bold">{tool.name}</span>
+      </a>
+    </li>)}
+  </ul>
+</nav>}
+
+<style>
+  /* ToolCard と同じく、通常はテキスト色、ホバーとキーボードのフォーカスでリンク色＋下線にする */
+  .related-tool-name {
+    color: var(--color-text);
+  }
+  .related-tool:hover .related-tool-name,
+  .related-tool:focus-visible .related-tool-name {
+    color: var(--color-primary);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+</style>
