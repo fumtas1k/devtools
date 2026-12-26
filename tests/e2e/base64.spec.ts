@@ -89,4 +89,97 @@ test.describe('Base64 エンコード/デコード（production CSP 適用）', 
       await expect(page.getByLabel('変換結果')).toHaveValue('');
     });
   });
+
+  test.describe('ファイル・バイナリ', () => {
+    // 1x1 の PNG
+    const PNG_BASE64 =
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    const pngBuffer = Buffer.from(PNG_BASE64, 'base64');
+
+    test('ファイルを Base64 と Data URI に変換できる（CSP 違反なし）', async ({ browser }) => {
+      await withProductionCsp(browser, '/tools/base64', async (page) => {
+        await page.getByLabel('ファイルを選択').setInputFiles({
+          name: 'dot.png',
+          mimeType: 'image/png',
+          buffer: pngBuffer,
+        });
+        await expect(page.getByText('dot.png')).toBeVisible();
+        await expect(page.getByLabel('変換結果')).toHaveValue(PNG_BASE64);
+
+        await page.getByRole('button', { name: 'Data URI' }).click();
+        await expect(page.getByLabel('変換結果')).toHaveValue(
+          `data:image/png;base64,${PNG_BASE64}`
+        );
+
+        await page.getByRole('button', { name: 'ファイルを外す' }).click();
+        await expect(page.getByLabel('入力')).toHaveValue('');
+        await expect(page.getByLabel('変換結果')).toHaveValue('');
+      });
+    });
+
+    test('上限を超えるファイルはエラーにする（CSP 違反なし）', async ({ browser }) => {
+      await withProductionCsp(browser, '/tools/base64', async (page) => {
+        await page.getByLabel('ファイルを選択').setInputFiles({
+          name: 'big.bin',
+          mimeType: 'application/octet-stream',
+          buffer: Buffer.alloc(5 * 1024 * 1024 + 1),
+        });
+        await expect(page.getByRole('alert')).toContainText('読み込めません');
+        await expect(page.getByLabel('変換結果')).toHaveValue('');
+      });
+    });
+
+    test('画像の Data URI をデコードすると 16 進表示・プレビュー・保存ができる（CSP 違反なし）', async ({
+      browser,
+    }) => {
+      await withProductionCsp(browser, '/tools/base64', async (page) => {
+        await page.getByRole('button', { name: 'デコード' }).click();
+        await page.getByLabel('入力').fill(`data:image/png;base64,${PNG_BASE64}`);
+
+        await expect(page.getByLabel('変換結果')).toHaveValue(
+          /^00000000 {2}89 50 4e 47 0d 0a 1a 0a {2}00 00 00 0d 49 48 44 52 {2}\|\.PNG\.\.\.\.\.\.\.\.IHDR\|/
+        );
+        await expect(page.getByText('テキストではないデータです（PNG 画像・')).toBeVisible();
+        await expect(page.getByAltText('デコードした画像のプレビュー')).toBeVisible();
+        await expect(page.getByRole('alert')).toHaveCount(0);
+
+        const downloadPromise = page.waitForEvent('download');
+        await page.getByRole('button', { name: 'ファイルに保存' }).click();
+        const download = await downloadPromise;
+        expect(download.suggestedFilename()).toBe('decoded.png');
+        const saved = await download.createReadStream();
+        const chunks: Buffer[] = [];
+        for await (const chunk of saved) chunks.push(chunk as Buffer);
+        expect(Buffer.concat(chunks).equals(pngBuffer)).toBe(true);
+      });
+    });
+
+    test('形式不明のバイナリは 16 進表示して .bin で保存する（CSP 違反なし）', async ({
+      browser,
+    }) => {
+      await withProductionCsp(browser, '/tools/base64', async (page) => {
+        await page.getByRole('button', { name: 'デコード' }).click();
+        await page.getByLabel('入力').fill('//4A');
+
+        await expect(page.getByLabel('変換結果')).toHaveValue(/^00000000 {2}ff fe 00 /);
+        await expect(page.getByText('テキストではないデータです（形式不明・3 B）。')).toBeVisible();
+        await expect(page.getByAltText('デコードした画像のプレビュー')).toHaveCount(0);
+
+        const downloadPromise = page.waitForEvent('download');
+        await page.getByRole('button', { name: 'ファイルに保存' }).click();
+        expect((await downloadPromise).suggestedFilename()).toBe('decoded.bin');
+      });
+    });
+
+    test('テキストになる Data URI はテキストとして表示する（CSP 違反なし）', async ({
+      browser,
+    }) => {
+      await withProductionCsp(browser, '/tools/base64', async (page) => {
+        await page.getByRole('button', { name: 'デコード' }).click();
+        await page.getByLabel('入力').fill('data:text/plain;charset=utf-8;base64,SGVsbG8=');
+        await expect(page.getByLabel('変換結果')).toHaveValue('Hello');
+        await expect(page.getByRole('button', { name: 'ファイルに保存' })).toHaveCount(0);
+      });
+    });
+  });
 });
