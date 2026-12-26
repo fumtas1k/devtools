@@ -6,6 +6,8 @@ import { OutputField } from '@/components/ui/OutputField';
 import { DownloadButton } from '@/components/ui/DownloadButton';
 import { ClearButton } from '@/components/ui/ClearButton';
 import { ActionButton } from '@/components/ui/ActionButton';
+import { SubmitShortcutHint } from '@/components/ui/SubmitShortcutHint';
+import { SUBMIT_SHORTCUT_KEYS, onSubmitShortcut } from '@/utils/submitShortcut';
 import { StatusIcon } from '@/components/ui/StatusIcon';
 import { NotificationBanner } from '@/components/ui/NotificationBanner';
 import { useCodecWithMeta } from '@/hooks/useCodec';
@@ -294,14 +296,10 @@ export function ConfigConverterTool() {
               mono
               resize
               placeholder='{ "$schema": "...", "type": "object", ... }'
-              onKeyDown={(e) => {
-                if (e.nativeEvent.isComposing) return;
-                if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-                  e.preventDefault();
-                  if (!output || !schemaText || isValidating || isPending) return;
-                  handleValidate();
-                }
-              }}
+              onKeyDown={onSubmitShortcut(
+                handleValidate,
+                !!output && !!schemaText && !isValidating && !isPending
+              )}
             />
             <div className="flex items-center gap-3">
               <ActionButton
@@ -309,13 +307,11 @@ export function ConfigConverterTool() {
                 disabled={!output || !schemaText || isValidating || isPending}
                 loading={isValidating}
                 variant="primary"
-                aria-keyshortcuts="Meta+Enter Control+Enter"
+                aria-keyshortcuts={SUBMIT_SHORTCUT_KEYS}
               >
                 {isValidating ? '検証中…' : '検証する'}
               </ActionButton>
-              <kbd className="caption text-muted font-mono" aria-hidden="true">
-                Cmd/Ctrl+Enter
-              </kbd>
+              <SubmitShortcutHint />
             </div>
             {validationResult && (
               <>

@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react';
 import { SamlDecryption } from './SamlDecryption';
 import { useSamlSignatureVerification } from './useSamlSignatureVerification';
 import { ActionButton } from '@/components/ui/ActionButton';
+import { SubmitShortcutHint } from '@/components/ui/SubmitShortcutHint';
+import { SUBMIT_SHORTCUT_KEYS, onSubmitShortcut } from '@/utils/submitShortcut';
 import { targetsFor, type SignatureResult } from '@/utils/saml/signature-profile';
 import { InputField } from '@/components/ui/InputField';
 import { ClearButton } from '@/components/ui/ClearButton';
@@ -488,6 +490,7 @@ export function SamlDecoderTool() {
               </p>
               <InputField
                 id="saml-certificate"
+                onKeyDown={onSubmitShortcut(verify, !verifying)}
                 label="公開証明書（PEM）"
                 value={certificate}
                 onChange={changeCertificate}
@@ -497,9 +500,17 @@ export function SamlDecoderTool() {
                 autoComplete="off"
                 error={signatureError || undefined}
               />
-              <ActionButton variant="primary" onClick={verify} loading={verifying}>
-                署名を検証する
-              </ActionButton>
+              <div className="flex flex-wrap items-center gap-3">
+                <ActionButton
+                  variant="primary"
+                  onClick={verify}
+                  loading={verifying}
+                  aria-keyshortcuts={SUBMIT_SHORTCUT_KEYS}
+                >
+                  署名を検証する
+                </ActionButton>
+                <SubmitShortcutHint />
+              </div>
               <p role="status" className="caption text-muted">
                 {verifying
                   ? '署名を検証中です'

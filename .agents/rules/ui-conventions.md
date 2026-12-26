@@ -98,6 +98,10 @@ hover 等が必要なら、専用 class を `:hover` 擬似クラスごと `@lay
 
 `@source not` は `global.css` にだけ置く（パスが `global.css` 基準で、`tests/meta/tailwind-source-exclusions.test.ts` もそこを検査する）。`src/styles/` は Tailwind の scan 対象なので、md（README 等）を置かない。CSS ファイルを足したら `global.css` に `@import` する（漏れは `tests/meta/styles-imports.test.ts` が検出する）。
 
+### 2.10 主ボタンの Cmd/Ctrl+Enter
+
+入力欄の内容をボタンで処理するツールは、入力欄の `onKeyDown` に `onSubmitShortcut(run, canRun)`（`src/utils/submitShortcut.ts`）を渡し、主ボタンに `aria-keyshortcuts={SUBMIT_SHORTCUT_KEYS}`、ボタンの横に `SubmitShortcutHint` を置く。入力するたびに結果が変わるツールには付けない（根拠 `docs/decisions.md [209]`）。
+
 ---
 
 ## 3. Playwright での確認手順

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActionButton } from '@/components/ui/ActionButton';
+import { SubmitShortcutHint } from '@/components/ui/SubmitShortcutHint';
+import { SUBMIT_SHORTCUT_KEYS, onSubmitShortcut } from '@/utils/submitShortcut';
 import { ClearButton } from '@/components/ui/ClearButton';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';
 import { FileInputButton } from '@/components/ui/FileInputButton';
@@ -166,6 +168,9 @@ export function HashCalculator() {
     setText(value);
   }
 
+  // 入力欄からの Cmd/Ctrl+Enter。実行中・ファイル未選択の判定は calculate 自身が持つ
+  const submitShortcut = onSubmitShortcut(() => void calculate());
+
   async function calculate() {
     if (pending.current || (mode === 'file' && !file)) return;
     invalidate();
@@ -213,6 +218,7 @@ export function HashCalculator() {
       {mode === 'text' ? (
         <InputField
           id="hash-text"
+          onKeyDown={submitShortcut}
           label="テキスト"
           value={text}
           multiline
@@ -243,6 +249,7 @@ export function HashCalculator() {
       <div className="space-y-3">
         <InputField
           id="hash-expected"
+          onKeyDown={submitShortcut}
           label="期待するハッシュ値（任意）"
           value={expectedInput}
           onChange={setExpectedInput}
@@ -269,9 +276,11 @@ export function HashCalculator() {
           onClick={() => {
             void calculate();
           }}
+          aria-keyshortcuts={SUBMIT_SHORTCUT_KEYS}
         >
           {running ? '計算中…' : 'ハッシュを生成'}
         </ActionButton>
+        <SubmitShortcutHint />
         <ClearButton
           onClick={() => {
             clear();

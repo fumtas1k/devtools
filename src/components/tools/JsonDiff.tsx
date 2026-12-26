@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { JsonDiffDocument } from './JsonDiffDocument';
 import { ActionButton } from '@/components/ui/ActionButton';
+import { SubmitShortcutHint } from '@/components/ui/SubmitShortcutHint';
+import { SUBMIT_SHORTCUT_KEYS, onSubmitShortcut } from '@/utils/submitShortcut';
 import { ClearButton } from '@/components/ui/ClearButton';
 import { InputField } from '@/components/ui/InputField';
 import { SampleButton } from '@/components/ui/SampleButton';
@@ -61,6 +63,12 @@ export function JsonDiff() {
     setResult(undefined);
   }
 
+  const canCompare = before.trim() !== '' && after.trim() !== '';
+  function compare() {
+    setResult(compareJson(before, after));
+  }
+  const submitShortcut = onSubmitShortcut(compare, canCompare);
+
   function clear() {
     beforeFile.cancel();
     afterFile.cancel();
@@ -76,6 +84,7 @@ export function JsonDiff() {
           <TextFileDropZone file={beforeFile}>
             <InputField
               id="json-diff-before"
+              onKeyDown={submitShortcut}
               label="変更前のJSON"
               value={before}
               onChange={changeBefore}
@@ -100,6 +109,7 @@ export function JsonDiff() {
           <TextFileDropZone file={afterFile}>
             <InputField
               id="json-diff-after"
+              onKeyDown={submitShortcut}
               label="変更後のJSON"
               value={after}
               onChange={changeAfter}
@@ -123,12 +133,14 @@ export function JsonDiff() {
       </SampleInputGroup>
       <div className="flex flex-wrap items-center gap-3">
         <ActionButton
-          onClick={() => setResult(compareJson(before, after))}
-          disabled={!before.trim() || !after.trim()}
+          onClick={compare}
+          disabled={!canCompare}
           variant="primary"
+          aria-keyshortcuts={SUBMIT_SHORTCUT_KEYS}
         >
           比較する
         </ActionButton>
+        <SubmitShortcutHint />
         <ClearButton onClick={clear} />
       </div>
       <p className="text-muted">
