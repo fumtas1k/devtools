@@ -110,7 +110,10 @@ export function bytesToUtf8OrNull(bytes: Uint8Array): string | null {
 }
 
 /**
- * Base64 文字列をデコードする（ブラウザ組み込み API のみ使用）
+ * Base64 文字列を UTF-8 テキストにデコードする（ブラウザ組み込み API のみ使用）
+ *
+ * テキストとして読めない結果をエラーにしたい呼び出し側向け。Base64 ツール本体は
+ * バイナリも扱う `decodeBase64Input` を使う。
  *
  * @param text - Base64 または URL-safe Base64 文字列
  * @param urlSafe - true のとき URL-safe 入力として正規化してからデコード
@@ -276,4 +279,58 @@ export function formatHexDump(bytes: Uint8Array, maxBytes: number): HexDump {
     );
   }
   return { text: lines.join('\n'), truncated: bytes.length > maxBytes };
+}
+
+/**
+ * NUL や、改行・タブ・ESC（ANSI エスケープ）以外の C0 制御文字を含むか。
+ * UTF-8 として正しくても、こうしたデータはテキスト欄では空や崩れて見えるためバイナリとして扱う。
+ */
+function hasControlChars(text: string): boolean {
+  // eslint-disable-next-line no-control-regex
+  return /[\u0000-\u0008\u000e-\u001a\u001c-\u001f\u007f]/.test(text);
+}
+
+/** テキストとして表示できないデコード結果 */
+export interface BinaryDecodeResult {
+  bytes: Uint8Array<ArrayBuffer>;
+  /** Data URI で指定されていたメディアタイプ（無ければ null） */
+  declaredMime: string | null;
+  detected: DetectedFileType | null;
+  /** 16 進ダンプを打ち切ったか */
+  truncated: boolean;
+}
+
+/**
+ * Base64 ツールのデコード処理。Data URI も受け付け、テキストにならない結果は 16 進ダンプにする。
+ *
+ * @param text - Base64 / URL-safe Base64 / Data URI
+ * @param urlSafe - true のとき URL-safe 入力として正規化してからデコード（標準形式も読める）
+ * @param hexDumpLimit - 16 進ダンプに出す最大バイト数
+ * @returns output は表示用文字列（テキストまたは 16 進ダンプ）、meta はバイナリのときだけ値を持つ
+ * @throws 不正な Base64・Data URI、または Data URI の中身が空のとき
+ */
+export function decodeBase64Input(
+  text: string,
+  urlSafe: boolean,
+  hexDumpLimit: number
+): { output: string; meta: BinaryDecodeResult | null } {
+  const dataUri = parseDataUri(text);
+  const bytes = decodeBase64ToBytes(dataUri ? dataUri.base64 : text, urlSafe);
+  if (bytes.length === 0) {
+    // 空白だけの入力は空入力と同じに扱う。Data URI の中身が空なのは貼り間違いとみなす
+    if (dataUri) throw new Error('Data URI の中身が空です');
+    return { output: '', meta: null };
+  }
+  const decoded = bytesToUtf8OrNull(bytes);
+  if (decoded !== null && !hasControlChars(decoded)) return { output: decoded, meta: null };
+  const dump = formatHexDump(bytes, hexDumpLimit);
+  return {
+    output: dump.text,
+    meta: {
+      bytes,
+      declaredMime: dataUri?.mime || null,
+      detected: detectFileType(bytes),
+      truncated: dump.truncated,
+    },
+  };
 }

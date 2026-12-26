@@ -9,13 +9,11 @@ import { ErrorMessage } from '@/components/ui/ErrorMessage';
 import {
   bytesToBase64,
   bytesToDataUri,
-  bytesToUtf8OrNull,
-  decodeBase64ToBytes,
+  decodeBase64Input,
   detectFileType,
+  encodeBase64,
   extensionFor,
-  formatHexDump,
-  parseDataUri,
-  type DetectedFileType,
+  type BinaryDecodeResult,
 } from '@/utils/base64';
 import { downloadBytes } from '@/utils/download';
 import { formatBytes } from '@/utils/format';
@@ -32,45 +30,20 @@ const SAMPLE_DECODE_URLSAFE = 'SGVsbG8sIERldlRvb2xzISDwn46JCuOBk-OCk-OBq-OBoeOBr
 
 /** エンコードで読み込めるファイルの上限。Base64 は約 1.33 倍になり、出力欄の描画が重くなるため。 */
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
+/** 上限の表示。formatBytes は小数 1 桁に丸めるため、上限をわずかに超えたときも区別できるよう固定で書く */
+const MAX_FILE_LABEL = '5 MB（5,242,880 バイト）';
 /** 16 進表示するバイト数の上限。全体は「ファイルに保存」で確かめる。 */
 const HEX_DUMP_LIMIT = 4096;
 /** テキスト入力を Data URI にするときのメディアタイプ */
 const TEXT_MIME = 'text/plain;charset=utf-8';
+const INPUT_ID = 'base64-input';
+const REMOVE_FILE_ID = 'base64-remove-file';
 
 interface LoadedFile {
   name: string;
   size: number;
   mime: string;
   bytes: Uint8Array;
-}
-
-/** テキストとして読めなかったデコード結果 */
-interface BinaryResult {
-  bytes: Uint8Array;
-  /** Data URI で指定されていたメディアタイプ */
-  declaredMime: string | null;
-  detected: DetectedFileType | null;
-  truncated: boolean;
-}
-
-function decodeInput(
-  text: string,
-  urlSafe: boolean
-): { output: string; meta: BinaryResult | null } {
-  const dataUri = parseDataUri(text);
-  const bytes = decodeBase64ToBytes(dataUri ? dataUri.base64 : text, urlSafe);
-  const decoded = bytesToUtf8OrNull(bytes);
-  if (decoded !== null) return { output: decoded, meta: null };
-  const dump = formatHexDump(bytes, HEX_DUMP_LIMIT);
-  return {
-    output: dump.text,
-    meta: {
-      bytes,
-      declaredMime: dataUri?.mime || null,
-      detected: detectFileType(bytes),
-      truncated: dump.truncated,
-    },
-  };
 }
 
 function ImagePreview({ bytes, mime }: { bytes: Uint8Array; mime: string }) {
@@ -101,6 +74,14 @@ export function Base64CodecTool() {
   const [fileLoading, setFileLoading] = useState(false);
   // 読み込み中に別のファイルを選んだ・クリアした場合に、古い読み込み結果を捨てるための世代番号
   const fileRequest = useRef(0);
+  // 入力欄とファイル表示が入れ替わるとフォーカス中の要素が消えるため、次に移す先を控える
+  const pendingFocus = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!pendingFocus.current) return;
+    document.getElementById(pendingFocus.current)?.focus();
+    pendingFocus.current = null;
+  }, [file]);
 
   const urlSafe = format === 'urlsafe';
   const dataUri = mode === 'encode' && outputKind === 'datauri';
@@ -113,16 +94,16 @@ export function Base64CodecTool() {
     isPending,
     reset,
     meta: binary,
-  } = useCodecWithMeta<BinaryResult | null>(
+  } = useCodecWithMeta<BinaryDecodeResult | null>(
     (text) =>
       mode === 'encode'
         ? {
             output: dataUri
               ? bytesToDataUri(new TextEncoder().encode(text), TEXT_MIME)
-              : bytesToBase64(new TextEncoder().encode(text), urlSafe),
+              : encodeBase64(text, urlSafe),
             meta: null,
           }
-        : decodeInput(text, urlSafe),
+        : decodeBase64Input(text, urlSafe, HEX_DUMP_LIMIT),
     null,
     [mode, urlSafe, dataUri]
   );
@@ -136,6 +117,7 @@ export function Base64CodecTool() {
 
   const clearFile = () => {
     fileRequest.current += 1;
+    if (file) pendingFocus.current = INPUT_ID;
     setFile(null);
     setFileError('');
     setFileLoading(false);
@@ -158,10 +140,10 @@ export function Base64CodecTool() {
     if (!picked) return;
     const request = ++fileRequest.current;
     setFileError('');
+    // 失敗しても読み込み済みのファイルは残す
     if (picked.size > MAX_FILE_BYTES) {
-      setFile(null);
       setFileError(
-        `${formatBytes(MAX_FILE_BYTES)} を超えるファイルは読み込めません（選択: ${formatBytes(picked.size)}）`
+        `${MAX_FILE_LABEL} を超えるファイルは読み込めません（選択: ${picked.size.toLocaleString('ja-JP')} バイト）`
       );
       return;
     }
@@ -170,6 +152,7 @@ export function Base64CodecTool() {
       const bytes = new Uint8Array(await picked.arrayBuffer());
       if (request !== fileRequest.current) return;
       reset();
+      if (!file) pendingFocus.current = REMOVE_FILE_ID;
       setFile({
         name: picked.name,
         size: picked.size,
@@ -178,7 +161,6 @@ export function Base64CodecTool() {
       });
     } catch {
       if (request !== fileRequest.current) return;
-      setFile(null);
       setFileError('ファイルを読み込めませんでした。もう一度お試しください。');
     } finally {
       if (request === fileRequest.current) setFileLoading(false);
@@ -259,7 +241,7 @@ export function Base64CodecTool() {
                 <p className="body-emphasis text-default">入力（ファイル）</p>
                 <div className="flex flex-wrap items-center gap-2">
                   {fileButton}
-                  <ActionButton variant="secondary" onClick={clearFile}>
+                  <ActionButton id={REMOVE_FILE_ID} variant="secondary" onClick={clearFile}>
                     ファイルを外す
                   </ActionButton>
                 </div>
@@ -283,7 +265,7 @@ export function Base64CodecTool() {
           ) : (
             <>
               <InputField
-                id="base64-input"
+                id={INPUT_ID}
                 label="入力"
                 value={input}
                 onChange={setInput}
@@ -300,7 +282,7 @@ export function Base64CodecTool() {
                 stackHeaderOnMobile={mode === 'encode'}
                 hint={
                   mode === 'encode'
-                    ? `ファイル（${formatBytes(MAX_FILE_BYTES)} 以下）も選べます。ファイルはブラウザ内で読み込み、送信しません。`
+                    ? `ファイル（${MAX_FILE_LABEL}以下）も選べます。ファイルはブラウザ内で読み込み、送信しません。`
                     : undefined
                 }
                 mono={mode === 'decode'}
@@ -318,7 +300,7 @@ export function Base64CodecTool() {
             value={output}
             rows={12}
             mono={mode === 'encode' || showBinary}
-            ariaLabel="変換結果"
+            ariaLabel={showBinary ? '変換結果（16 進）' : '変換結果'}
             rightSlot={
               showBinary && binary ? (
                 <DownloadButton
@@ -337,7 +319,7 @@ export function Base64CodecTool() {
           />
           {showBinary && binary && (
             <div className="mt-3 space-y-1">
-              <p className="caption text-muted">
+              <p className="caption text-muted wrap-anywhere">
                 テキストではないデータです（{binaryLabel}・{formatBytes(binary.bytes.length)}）。
               </p>
               {binary.truncated && (

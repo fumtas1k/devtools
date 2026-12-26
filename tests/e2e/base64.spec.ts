@@ -181,5 +181,77 @@ test.describe('Base64 エンコード/デコード（production CSP 適用）', 
         await expect(page.getByRole('button', { name: 'ファイルに保存' })).toHaveCount(0);
       });
     });
+
+    test('テキストを Data URI にでき、URL-safe でも標準形式で出す（CSP 違反なし）', async ({
+      browser,
+    }) => {
+      await withProductionCsp(browser, '/tools/base64', async (page) => {
+        await page.getByRole('button', { name: 'Data URI' }).click();
+        await page.getByLabel('入力').fill('ÿÿ');
+        await expect(page.getByLabel('変換結果')).toHaveValue(
+          'data:text/plain;charset=utf-8;base64,w7/Dvw=='
+        );
+        await page.getByRole('button', { name: 'URL-safe', exact: true }).click();
+        await expect(page.getByText('Data URI は標準 Base64 で出力します。')).toBeVisible();
+        await expect(page.getByLabel('変換結果')).toHaveValue(
+          'data:text/plain;charset=utf-8;base64,w7/Dvw=='
+        );
+      });
+    });
+
+    test(';base64 の無い Data URI はエラーにする（CSP 違反なし）', async ({ browser }) => {
+      await withProductionCsp(browser, '/tools/base64', async (page) => {
+        await page.getByRole('button', { name: 'デコード' }).click();
+        await page.getByLabel('入力').fill('data:text/plain,hello');
+        await expect(page.getByRole('alert')).toContainText('Base64 形式ではない Data URI');
+      });
+    });
+
+    test('ファイルの選択・解除でフォーカスが失われず、モード切替でファイルが外れる（CSP 違反なし）', async ({
+      browser,
+    }) => {
+      await withProductionCsp(browser, '/tools/base64', async (page) => {
+        await page.getByLabel('ファイルを選択').setInputFiles({
+          name: 'dot.png',
+          mimeType: 'image/png',
+          buffer: pngBuffer,
+        });
+        const remove = page.getByRole('button', { name: 'ファイルを外す' });
+        await expect(remove).toBeFocused();
+
+        await page.keyboard.press('Enter');
+        await expect(page.getByLabel('入力')).toBeFocused();
+
+        await page.getByLabel('ファイルを選択').setInputFiles({
+          name: 'dot.png',
+          mimeType: 'image/png',
+          buffer: pngBuffer,
+        });
+        await expect(page.getByLabel('変換結果')).toHaveValue(PNG_BASE64);
+        await page.getByRole('button', { name: 'デコード' }).click();
+        await expect(page.getByText('dot.png')).toHaveCount(0);
+        await expect(page.getByLabel('変換結果')).toHaveValue('');
+      });
+    });
+
+    test('上限を超えるファイルを選び直しても読み込み済みのファイルは残る（CSP 違反なし）', async ({
+      browser,
+    }) => {
+      await withProductionCsp(browser, '/tools/base64', async (page) => {
+        await page.getByLabel('ファイルを選択').setInputFiles({
+          name: 'dot.png',
+          mimeType: 'image/png',
+          buffer: pngBuffer,
+        });
+        await page.getByLabel('別のファイルを選択').setInputFiles({
+          name: 'big.bin',
+          mimeType: 'application/octet-stream',
+          buffer: Buffer.alloc(5 * 1024 * 1024 + 1),
+        });
+        await expect(page.getByRole('alert')).toContainText('（選択: 5,242,881 バイト）');
+        await expect(page.getByText('dot.png')).toBeVisible();
+        await expect(page.getByLabel('変換結果')).toHaveValue(PNG_BASE64);
+      });
+    });
   });
 });

@@ -11,6 +11,7 @@ import {
   detectFileType,
   extensionFor,
   formatHexDump,
+  decodeBase64Input,
 } from '@/utils/base64';
 
 // ────────────────────────────────────────────
@@ -314,5 +315,76 @@ describe('formatHexDump', () => {
     const result = formatHexDump(new Uint8Array(40), 32);
     expect(result.text.split('\n')).toHaveLength(2);
     expect(result.truncated).toBe(true);
+  });
+});
+
+// ────────────────────────────────────────────
+// decodeBase64Input
+// ────────────────────────────────────────────
+describe('decodeBase64Input', () => {
+  const PNG_B64 = bytesToBase64(new Uint8Array(PNG_HEAD), false);
+
+  it('テキストになるデータはテキストを返し meta は null', () => {
+    expect(decodeBase64Input('SGVsbG8=', false, 4096)).toEqual({ output: 'Hello', meta: null });
+  });
+
+  it('テキストになる Data URI もテキストとして返す', () => {
+    expect(decodeBase64Input('data:text/plain;charset=utf-8;base64,SGVsbG8=', false, 4096)).toEqual(
+      { output: 'Hello', meta: null }
+    );
+  });
+
+  it('テキストでないデータは 16 進ダンプとバイト列・推定形式を返す', () => {
+    const result = decodeBase64Input(PNG_B64, false, 4096);
+    expect(result.output.startsWith('00000000  89 50 4e 47')).toBe(true);
+    expect(Array.from(result.meta?.bytes ?? [])).toEqual(PNG_HEAD);
+    expect(result.meta?.detected?.mime).toBe('image/png');
+    expect(result.meta?.declaredMime).toBeNull();
+    expect(result.meta?.truncated).toBe(false);
+  });
+
+  it('Data URI のメディアタイプを控える（改行入り・URL-safe 指定でも読める）', () => {
+    const wrapped = `data:application/x-custom;base64,${PNG_B64.slice(0, 4)}\n${PNG_B64.slice(4)}`;
+    const result = decodeBase64Input(wrapped, true, 4096);
+    expect(result.meta?.declaredMime).toBe('application/x-custom');
+    expect(Array.from(result.meta?.bytes ?? [])).toEqual(PNG_HEAD);
+  });
+
+  it('メディアタイプ省略の Data URI は declaredMime を null にする', () => {
+    expect(decodeBase64Input('data:;base64,//4A', false, 4096).meta?.declaredMime).toBeNull();
+  });
+
+  it('上限を超えた分は 16 進ダンプを打ち切る', () => {
+    const big = bytesToBase64(new Uint8Array(40).fill(0xff), false);
+    expect(decodeBase64Input(big, false, 32).meta?.truncated).toBe(true);
+  });
+
+  it('UTF-8 として正しくても NUL などの制御文字を含めばバイナリとして扱う', () => {
+    expect(decodeBase64Input('AAAA', false, 4096).meta?.bytes.length).toBe(3);
+  });
+
+  it('改行・タブ・ESC（ANSI エスケープ）はテキストのまま扱う', () => {
+    const text = 'a\tb\r\nc\u001b[31md';
+    expect(decodeBase64Input(encodeBase64(text, false), false, 4096)).toEqual({
+      output: text,
+      meta: null,
+    });
+  });
+
+  it('空白だけの入力は空の出力にする', () => {
+    expect(decodeBase64Input(' \n ', false, 4096)).toEqual({ output: '', meta: null });
+  });
+
+  it('中身が空の Data URI はエラー', () => {
+    expect(() => decodeBase64Input('data:image/png;base64,', false, 4096)).toThrow(
+      'Data URI の中身が空です'
+    );
+  });
+
+  it('不正な Base64 と ;base64 の無い Data URI はエラー', () => {
+    expect(() => decodeBase64Input('!!!', false, 4096)).toThrow('有効なBase64文字列ではありません');
+    expect(() => decodeBase64Input('data:text/plain,hello', false, 4096)).toThrow(
+      'Base64 形式ではない Data URI'
+    );
   });
 });
