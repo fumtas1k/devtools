@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { cx } from '@/utils/cx';
 import { InputField } from '@/components/ui/InputField';
 import { FileInputButton } from '@/components/ui/FileInputButton';
+import { ClearButton } from '@/components/ui/ClearButton';
 import { CopyButton } from '@/components/ui/CopyButton';
 import { NotificationBanner } from '@/components/ui/NotificationBanner';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';
@@ -636,6 +637,9 @@ export function CertDecoder() {
             ファイルを選択
           </FileInputButton>
           <span className="caption text-muted">.pem / .crt / .cer / .der / .p7b / .p12 / .pfx</span>
+          {(input.value || decodeState.status !== 'idle') && (
+            <ClearButton onClick={() => handleTextChange('')} focusAfterClearId="cert-input" />
+          )}
         </div>
       </div>
 

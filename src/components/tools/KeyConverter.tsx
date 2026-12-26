@@ -3,6 +3,7 @@ import { InputField } from '@/components/ui/InputField';
 import { SampleButton } from '@/components/ui/SampleButton';
 import { OutputField } from '@/components/ui/OutputField';
 import { FileInputButton } from '@/components/ui/FileInputButton';
+import { ClearButton } from '@/components/ui/ClearButton';
 import { DownloadButton } from '@/components/ui/DownloadButton';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';
 import { NotificationBanner } from '@/components/ui/NotificationBanner';
@@ -53,6 +54,12 @@ export function KeyConverter() {
   const [convertState, setConvertState] = useState<ConvertState>({ status: 'idle' });
   // race condition 対策: 最新の変換のみ反映する
   const latestInputRef = useRef('');
+  // 入力の世代。ファイル読み込みの途中でクリア・再入力・別のファイル選択があったら、古い読み込み結果を捨てる
+  const inputGeneration = useRef(0);
+  const changeInput = useCallback((value: string) => {
+    inputGeneration.current++;
+    setInput(value);
+  }, []);
 
   // 入力変更で変換を実行する（デバウンス付き非同期）
   useEffect(() => {
@@ -95,6 +102,9 @@ export function KeyConverter() {
   const handleFileChange = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    const generation = ++inputGeneration.current;
+    // 同じファイルを選び直せるよう先に空にする（File は読み込み後も有効）
+    e.target.value = '';
 
     const binaryExtensions = ['.der', '.cer'];
     const isBinary = binaryExtensions.some((ext) => file.name.toLowerCase().endsWith(ext));
@@ -102,6 +112,7 @@ export function KeyConverter() {
     if (isBinary) {
       // バイナリは Uint8Array として変換関数に渡すため Base64 化して入力欄に流し込む
       const buf = await file.arrayBuffer();
+      if (generation !== inputGeneration.current) return;
       const bytes = new Uint8Array(buf);
       let binary = '';
       const CHUNK = 0x8000;
@@ -111,10 +122,9 @@ export function KeyConverter() {
       setInput(btoa(binary));
     } else {
       const text = await file.text();
+      if (generation !== inputGeneration.current) return;
       setInput(text);
     }
-
-    e.target.value = '';
   }, []);
 
   // 変換結果の取得
@@ -132,7 +142,7 @@ export function KeyConverter() {
           id="key-input"
           label="鍵を貼り付け"
           value={input}
-          onChange={setInput}
+          onChange={changeInput}
           placeholder={
             '-----BEGIN PUBLIC KEY-----\nMIIBIjAN...\n-----END PUBLIC KEY-----\n\n（または DER の Base64、JWK JSON）'
           }
@@ -144,10 +154,10 @@ export function KeyConverter() {
           stackHeaderOnMobile
           headerRight={
             <div className="flex flex-wrap justify-end gap-x-3 gap-y-6">
-              <SampleButton onClick={() => setInput(SAMPLE_RSA_PUBLIC_KEY)}>
+              <SampleButton onClick={() => changeInput(SAMPLE_RSA_PUBLIC_KEY)}>
                 RSA公開鍵のサンプル
               </SampleButton>
-              <SampleButton onClick={() => setInput(SAMPLE_EC_PRIVATE_KEY)}>
+              <SampleButton onClick={() => changeInput(SAMPLE_EC_PRIVATE_KEY)}>
                 EC秘密鍵のサンプル
               </SampleButton>
             </div>
@@ -159,6 +169,7 @@ export function KeyConverter() {
             ファイルを選択
           </FileInputButton>
           <span className="caption text-muted">.pem / .der / .cer / .key / .json / .jwk</span>
+          {input && <ClearButton onClick={() => changeInput('')} focusAfterClearId="key-input" />}
         </div>
       </div>
 

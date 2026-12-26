@@ -68,8 +68,6 @@ export function WebAuthnDecoderTool() {
     invalidate();
     setInput('');
     setRpId('');
-    // 押したクリアボタンは消えるので、フォーカスを入力欄へ移す。
-    document.getElementById('webauthn-response')?.focus();
   }
   function sample(kind: keyof typeof SAMPLES) {
     invalidate();
@@ -150,7 +148,9 @@ export function WebAuthnDecoderTool() {
         <ActionButton variant="primary" onClick={() => void decode()}>
           解析する
         </ActionButton>
-        {(input || rpId || result || error) && <ClearButton onClick={clear} />}
+        {(input || rpId || result || error) && (
+          <ClearButton onClick={clear} focusAfterClearId="webauthn-response" />
+        )}
       </div>
       {error && <ErrorMessage message={error} variant="block" />}
       {result && (
