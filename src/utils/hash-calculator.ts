@@ -65,3 +65,32 @@ export async function hashFile(
     signal
   );
 }
+
+/** 16進数の桁数から照合する方式を決める（5方式の桁数はすべて異なる）。 */
+export const HASH_HEX_LENGTHS: Record<HashAlgorithm, number> = {
+  'SHA-256': 64,
+  'SHA-384': 96,
+  'SHA-512': 128,
+  'SHA-1': 40,
+  MD5: 32,
+};
+
+export type ExpectedHash =
+  | { kind: 'empty' }
+  | { kind: 'invalid' }
+  | { kind: 'unknown-length'; length: number }
+  | { kind: 'ok'; algorithm: HashAlgorithm; hex: string };
+
+/**
+ * 期待するハッシュ値を照合用に整える。空白（前後・途中・改行）と大文字・小文字の違いは無視し、
+ * 桁数から方式を判定する。
+ */
+export function parseExpectedHash(input: string): ExpectedHash {
+  const hex = input.replace(/\s/g, '').toLowerCase();
+  if (hex === '') return { kind: 'empty' };
+  if (!/^[0-9a-f]+$/.test(hex)) return { kind: 'invalid' };
+  const algorithm = HASH_ALGORITHMS.find((name) => HASH_HEX_LENGTHS[name] === hex.length);
+  return algorithm
+    ? { kind: 'ok', algorithm, hex }
+    : { kind: 'unknown-length', length: hex.length };
+}

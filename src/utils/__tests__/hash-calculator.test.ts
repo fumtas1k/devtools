@@ -1,6 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createHash } from 'node:crypto';
-import { HASH_ALGORITHMS, MAX_HASH_FILE_BYTES, hashBytes, hashFile } from '../hash-calculator';
+import {
+  HASH_ALGORITHMS,
+  HASH_HEX_LENGTHS,
+  MAX_HASH_FILE_BYTES,
+  hashBytes,
+  hashFile,
+  parseExpectedHash,
+} from '../hash-calculator';
 
 function reference(bytes: Uint8Array) {
   return Object.fromEntries(
@@ -56,5 +63,34 @@ describe('ハッシュ生成', () => {
       name: 'AbortError',
     });
     expect(slice).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('期待するハッシュ値の解釈', () => {
+  const sha256 = createHash('sha256').update('abc').digest('hex');
+
+  it.each(HASH_ALGORITHMS)('%s の桁数から方式を判定する', (algorithm) => {
+    const hex = 'a'.repeat(HASH_HEX_LENGTHS[algorithm]);
+    expect(parseExpectedHash(hex)).toEqual({ kind: 'ok', algorithm, hex });
+  });
+
+  it('大文字・小文字と前後・途中の空白や改行を無視する', () => {
+    const pasted = `  ${sha256.slice(0, 32).toUpperCase()} \n\t${sha256.slice(32)}\u00a0`;
+    expect(parseExpectedHash(pasted)).toEqual({ kind: 'ok', algorithm: 'SHA-256', hex: sha256 });
+  });
+
+  it('空白だけなら未入力として扱う', () => {
+    expect(parseExpectedHash(' \n ')).toEqual({ kind: 'empty' });
+  });
+
+  it.each([`${sha256}  file.iso`, `sha256:${sha256}`, `0x${sha256}`, 'ｇ'.repeat(64)])(
+    '16進数以外の文字を含むと不正とする (%s)',
+    (input) => {
+      expect(parseExpectedHash(input)).toEqual({ kind: 'invalid' });
+    }
+  );
+
+  it.each([31, 33, 63, 65])('どの方式とも合わない桁数 %i を知らせる', (length) => {
+    expect(parseExpectedHash('0'.repeat(length))).toEqual({ kind: 'unknown-length', length });
   });
 });
