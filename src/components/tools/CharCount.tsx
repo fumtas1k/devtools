@@ -79,7 +79,12 @@ function SnsCard({
         {isOver && <span className="sr-only"> 上限超過</span>}
       </div>
       {current !== undefined && (
-        <ProgressBar current={current} max={limit} aria-describedby={captionId} />
+        <ProgressBar
+          current={current}
+          max={limit}
+          aria-labelledby={titleId}
+          aria-describedby={captionId}
+        />
       )}
       <p id={captionId} className="caption text-muted">
         {caption}

@@ -1,7 +1,15 @@
 import { useDynamicStyleSheet } from '@/hooks/useDynamicStyleSheet';
 import { cx } from '@/utils/cx';
 
-type ProgressBarProps = {
+/**
+ * role="progressbar" には accessible name が必須（WCAG 4.1.2、axe の aria-progressbar-name）。
+ * 見出しなど画面上の文字があれば aria-labelledby、なければ aria-label のどちらか一方を渡す。
+ */
+type ProgressBarName =
+  | { 'aria-label': string; 'aria-labelledby'?: never }
+  | { 'aria-labelledby': string; 'aria-label'?: never };
+
+type ProgressBarProps = ProgressBarName & {
   current: number;
   max: number;
   /** 上限超過時の補助テキスト (例: "X 仕様準拠") を a11y で関連付けるための id */
@@ -16,7 +24,7 @@ type ProgressBarProps = {
  *   - overflow 幅は max を 100% とした超過率 (clamp at 100%、超過 200% 以上はラベルで表示)
  *
  * a11y:
- * - role="progressbar"
+ * - role="progressbar"（名前は aria-label / aria-labelledby で必須）
  * - aria-valuemin / valuemax / valuenow (valuenow は max で clamp)
  * - aria-valuetext で 100% 超時に「上限超過」を通知
  *
@@ -24,7 +32,13 @@ type ProgressBarProps = {
  * inline style / setProperty() は CSP3 style-src 制約に抵触するため不採用
  * (docs/decisions.md [067])。
  */
-export function ProgressBar({ current, max, 'aria-describedby': describedBy }: ProgressBarProps) {
+export function ProgressBar({
+  current,
+  max,
+  'aria-describedby': describedBy,
+  'aria-label': ariaLabel,
+  'aria-labelledby': labelledBy,
+}: ProgressBarProps) {
   const isOver = max > 0 && current > max;
   const fillPct = max > 0 ? Math.min((current / max) * 100, 100) : 0;
   const overflowPct = isOver ? Math.min(((current - max) / max) * 100, 100) : 0;
@@ -61,6 +75,8 @@ export function ProgressBar({ current, max, 'aria-describedby': describedBy }: P
   return (
     <div
       role="progressbar"
+      aria-label={ariaLabel}
+      aria-labelledby={labelledBy}
       aria-valuemin={0}
       aria-valuemax={max}
       aria-valuenow={valuenow}

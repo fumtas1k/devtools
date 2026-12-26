@@ -505,7 +505,7 @@ export function TotpHotpGeneratorTool() {
 
               {mode === 'totp' && currentCode && (
                 <div className="space-y-1">
-                  <ProgressBar current={remainingSec} max={period} />
+                  <ProgressBar current={remainingSec} max={period} aria-label="コードの残り時間" />
                   <p className="caption text-muted">
                     残り {remainingSec} 秒 / {period} 秒
                     {nextCode && (
