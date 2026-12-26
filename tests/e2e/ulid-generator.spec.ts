@@ -115,6 +115,7 @@ test.describe('ULID生成（production CSP 適用）', () => {
 
       await page.getByRole('button', { name: 'クリア' }).click();
       await expect(input).toHaveValue('');
+      await expect(input).toBeFocused();
       await expect(result).toHaveCount(0);
     });
   });
@@ -124,7 +125,8 @@ test.describe('ULID生成（production CSP 適用）', () => {
       const input = page.getByRole('textbox', { name: 'ULID', exact: true });
 
       await input.fill('01ARZ3NDEK');
-      await expect(page.getByRole('alert')).toHaveText('ULID は 26 文字です（入力は 10 文字）');
+      await expect(page.getByRole('alert')).toHaveText('ULID は 26 文字です');
+      await expect(page.getByText('入力は 10 文字です')).toBeVisible();
       await expect(input).toHaveAttribute('aria-invalid', 'true');
 
       await input.fill('01ARZ3NDEKTSV4RRFFQ69G5FAU');

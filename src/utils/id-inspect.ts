@@ -16,7 +16,10 @@ const UUID_LIKE =
 /** 解析に失敗したときの結果 */
 export interface InspectError {
   ok: false;
+  /** 入力中に文言が変わらないよう固定の文言にする（role="alert" の再読み上げを抑える） */
   error: string;
+  /** 入力ごとに変わる補足（文字数など）。エラーではなくヒント欄に出す */
+  detail?: string;
 }
 
 /** ULID の解析結果 */
@@ -99,7 +102,7 @@ export function inspectUlid(raw: string): UlidInspection | InspectError | null {
     if (UUID_LIKE.test(input)) {
       return { ok: false, error: 'UUID の形式です。UUID 生成ツールで解析できます' };
     }
-    return { ok: false, error: `ULID は 26 文字です（入力は ${input.length} 文字）` };
+    return { ok: false, error: 'ULID は 26 文字です', detail: `入力は ${input.length} 文字です` };
   }
 
   const upper = input.toUpperCase();
@@ -175,10 +178,7 @@ export function inspectUuid(raw: string): UuidInspection | InspectError | null {
 
   const hex = input.replace(/-/g, '').toLowerCase();
   if (hex.length !== 32) {
-    return {
-      ok: false,
-      error: `UUID は 16 進数 32 桁です（入力は ${hex.length} 桁）`,
-    };
+    return { ok: false, error: 'UUID は 16 進数 32 桁です', detail: `入力は ${hex.length} 桁です` };
   }
   if (
     input.includes('-') &&

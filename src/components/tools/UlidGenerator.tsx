@@ -50,9 +50,23 @@ function UlidInspector() {
         autoComplete="off"
         spellCheck={false}
         error={result && !result.ok ? result.error : undefined}
-        hint="貼り付けるとタイムスタンプを読み取ります（大文字小文字は区別しません）"
+        hint={
+          result && !result.ok && result.detail
+            ? result.detail
+            : '貼り付けるとタイムスタンプを読み取ります（大文字小文字は区別しません）'
+        }
         onSampleClick={() => setInput(ULID_SAMPLE)}
-        headerRight={input !== '' && <ClearButton onClick={() => setInput('')} />}
+        headerRight={
+          input !== '' && (
+            <ClearButton
+              onClick={() => {
+                setInput('');
+                // ボタンが消えてもキーボード操作の位置を失わないよう入力欄へ戻す
+                document.getElementById('ulid-inspect-input')?.focus();
+              }}
+            />
+          )
+        }
       />
       {/* 読み上げは 1 行の要約だけにする（ui-conventions 2.5） */}
       <p className="sr-only" role="status">

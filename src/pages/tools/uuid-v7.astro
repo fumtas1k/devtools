@@ -30,11 +30,7 @@ const tool = tools.find((t) => t.slug === 'uuid-v7')!;
     <ul class="list-inside list-disc space-y-1 tool-info-list">
       <li>データベースのプライマリキーに時刻順ソート性を持たせたい</li>
       <li>UUID v4 より挿入パフォーマンスを改善したい（B-Tree インデックス断片化を抑制）</li>
-      <li>ID からタイムスタンプを取り出したい</li>
-      <li>
-        手元の UUID のバージョン・バリアントや、v1 / v6 / v7 のタイムスタンプを確かめたい（「既存の
-        UUID を解析」欄）
-      </li>
+      <li>ID からタイムスタンプを取り出したい（「既存の UUID を解析」欄で v1 / v6 / v7 に対応）</li>
     </ul>
   </ToolInfoSection>
 </ToolLayout>

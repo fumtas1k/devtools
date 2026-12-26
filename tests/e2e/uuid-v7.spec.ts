@@ -233,6 +233,7 @@ test.describe('UUID v7 生成（production CSP 適用）', () => {
 
       await page.getByRole('button', { name: 'クリア' }).click();
       await expect(input).toHaveValue('');
+      await expect(input).toBeFocused();
       await expect(result).toHaveCount(0);
       await expect(page.getByText('フィールド分解', { exact: true })).toHaveCount(0);
     });
@@ -263,7 +264,8 @@ test.describe('UUID v7 生成（production CSP 適用）', () => {
       const input = page.getByRole('textbox', { name: 'UUID', exact: true });
 
       await input.fill('017f22e2-79b0-7cc3-98c4');
-      await expect(page.getByRole('alert')).toHaveText('UUID は 16 進数 32 桁です（入力は 20 桁）');
+      await expect(page.getByRole('alert')).toHaveText('UUID は 16 進数 32 桁です');
+      await expect(page.getByText('入力は 20 桁です')).toBeVisible();
       await expect(input).toHaveAttribute('aria-invalid', 'true');
 
       await input.fill('017f22e2-79b0-7cc3-98c4-dc0c0c07398g');

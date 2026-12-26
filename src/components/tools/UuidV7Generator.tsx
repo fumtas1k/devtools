@@ -110,6 +110,7 @@ function noTimestampText(r: UuidInspection): string {
   if (r.special !== null || r.variant !== 'rfc9562') return '読み取りません';
   if (r.version === 2) return '読み取りません（v2 は時刻の一部をローカル ID に置き換えるため）';
   if (r.version === 8) return '読み取りません（v8 の中身は実装依存のため）';
+  if (r.version === null || !UUID_VERSION_LABELS[r.version]) return '読み取りません';
   return '含まない';
 }
 
@@ -175,9 +176,23 @@ function UuidInspector() {
         autoComplete="off"
         spellCheck={false}
         error={result && !result.ok ? result.error : undefined}
-        hint="貼り付けるとバージョン・バリアントと、v1 / v6 / v7 はタイムスタンプを読み取ります（ハイフンなし・{} 付き・urn:uuid: も可）"
+        hint={
+          result && !result.ok && result.detail
+            ? result.detail
+            : '貼り付けるとバージョン・バリアントと、v1 / v6 / v7 はタイムスタンプを読み取ります（ハイフンなし・{} 付き・urn:uuid: も可）'
+        }
         onSampleClick={() => setInput(UUID_SAMPLE)}
-        headerRight={input !== '' && <ClearButton onClick={() => setInput('')} />}
+        headerRight={
+          input !== '' && (
+            <ClearButton
+              onClick={() => {
+                setInput('');
+                // ボタンが消えてもキーボード操作の位置を失わないよう入力欄へ戻す
+                document.getElementById('uuid-inspect-input')?.focus();
+              }}
+            />
+          )
+        }
       />
       {/* 読み上げは 1 行の要約だけにする（ui-conventions 2.5） */}
       <p className="sr-only" role="status">

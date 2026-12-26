@@ -47,9 +47,9 @@ describe('inspectUlid', () => {
     expect(r && !r.ok && r.error).toContain('最大値');
   });
 
-  it('文字数が違えば入力の文字数を含むエラー', () => {
+  it('文字数が違えば固定文言のエラーと、入力の文字数を補足に返す', () => {
     const r = inspectUlid('01ARZ3NDEK');
-    expect(r).toEqual({ ok: false, error: 'ULID は 26 文字です（入力は 10 文字）' });
+    expect(r).toEqual({ ok: false, error: 'ULID は 26 文字です', detail: '入力は 10 文字です' });
   });
 
   it('Crockford Base32 に無い文字は重複を除いて列挙する', () => {
@@ -164,10 +164,11 @@ describe('inspectUuid', () => {
     if (variant !== 'rfc9562') expect(r).toMatchObject({ version: null, timestamp: null });
   });
 
-  it('桁数が違えば入力の桁数を含むエラー', () => {
+  it('桁数が違えば固定文言のエラーと、入力の桁数を補足に返す', () => {
     expect(inspectUuid('017f22e2-79b0-7cc3-98c4')).toEqual({
       ok: false,
-      error: 'UUID は 16 進数 32 桁です（入力は 20 桁）',
+      error: 'UUID は 16 進数 32 桁です',
+      detail: '入力は 20 桁です',
     });
   });
 
