@@ -4,6 +4,7 @@ import Sidebar from '@/components/layout/Sidebar.astro';
 import ToolIcon from '@/components/ui/ToolIcon.astro';
 import PageContainer from '@/components/ui/PageContainer.astro';
 import CategoryBadge from '@/components/ui/CategoryBadge.astro';
+import RelatedTools from '@/components/ui/RelatedTools.astro';
 import { categoryLabel } from '@/data/tools';
 import type { Tool } from '@/data/tools';
 
@@ -72,6 +73,9 @@ const jsonLd = {
 
       <!-- ツール本体 -->
       <slot />
+
+      <!-- 関連ツール（「このツールについて」の後、SPEC.md 3.3） -->
+      <RelatedTools slug={tool.slug} />
     </main>
   </PageContainer>
 </BaseLayout>

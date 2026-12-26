@@ -22,7 +22,8 @@ test.describe('JWT生成（production CSP 適用）', () => {
   test('JWTツール間を入力値を引き継がずに移動できる', async ({ browser }) => {
     await withProductionCsp(browser, '/tools/jwt-generator', async (page) => {
       const main = page.getByRole('main');
-      const decoderLink = main.getByRole('link', { name: 'JWTデコーダー', exact: true });
+      // 上部の「関連ツール:」のリンク。末尾の関連ツール一覧（[210]）にも同じ名前のリンクがあるので先頭を使う
+      const decoderLink = main.getByRole('link', { name: 'JWTデコーダー', exact: true }).first();
       await expect(decoderLink).toBeVisible();
       await page.getByRole('button', { name: 'サンプルを入力' }).click();
       await expect(page.getByLabel('生成されたJWT')).not.toHaveValue('');
@@ -33,7 +34,7 @@ test.describe('JWT生成（production CSP 適用）', () => {
       await expect(
         main.getByText('キーを入力しない場合、署名は未検証です。', { exact: false })
       ).toBeVisible();
-      await main.getByRole('link', { name: 'JWT生成', exact: true }).click();
+      await main.getByRole('link', { name: 'JWT生成', exact: true }).first().click();
 
       await expect(page).toHaveURL(/\/tools\/jwt-generator\/?$/);
       await expect(page.getByLabel('シークレットキー')).toHaveValue('');
