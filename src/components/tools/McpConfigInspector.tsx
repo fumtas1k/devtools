@@ -2,6 +2,8 @@ import { useRef, useState, type ChangeEvent } from 'react';
 import { InputField } from '@/components/ui/InputField';
 import { FileInputButton } from '@/components/ui/FileInputButton';
 import { ActionButton } from '@/components/ui/ActionButton';
+import { SubmitShortcutHint } from '@/components/ui/SubmitShortcutHint';
+import { SUBMIT_SHORTCUT_KEYS, onSubmitShortcut } from '@/utils/submitShortcut';
 import { ClearButton } from '@/components/ui/ClearButton';
 import { NotificationBanner } from '@/components/ui/NotificationBanner';
 import { Section } from '@/components/ui/Section';
@@ -35,6 +37,11 @@ export function McpConfigInspector() {
     setResult(null);
     setError('');
   };
+  const inspect = () => {
+    generation.current++;
+    setError('');
+    setResult(inspectMcpConfig(input));
+  };
   const readFile = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = '';
@@ -62,6 +69,7 @@ export function McpConfigInspector() {
       </NotificationBanner>
       <InputField
         id="mcp-config"
+        onKeyDown={onSubmitShortcut(inspect)}
         label="MCP設定 JSON"
         value={input}
         onChange={edit}
@@ -76,20 +84,14 @@ export function McpConfigInspector() {
         error={error || (result?.ok === false ? result.error : undefined)}
         hint="mcpServers形式のJSONのみ対応。JSONC、YAML、TOML、VS Code形式や拡張設定は対象外です。最大256 KiB。"
       />
-      <div className="flex flex-wrap gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <FileInputButton accept=".json,application/json" onChange={readFile}>
           JSONファイルを選択
         </FileInputButton>
-        <ActionButton
-          variant="primary"
-          onClick={() => {
-            generation.current++;
-            setError('');
-            setResult(inspectMcpConfig(input));
-          }}
-        >
+        <ActionButton variant="primary" onClick={inspect} aria-keyshortcuts={SUBMIT_SHORTCUT_KEYS}>
           確認する
         </ActionButton>
+        <SubmitShortcutHint />
         <ClearButton onClick={clear} />
       </div>
       {result?.ok && (

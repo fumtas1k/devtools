@@ -6,10 +6,16 @@ import { OutputField } from '@/components/ui/OutputField';
 import { DownloadButton } from '@/components/ui/DownloadButton';
 import { ClearButton } from '@/components/ui/ClearButton';
 import { ActionButton } from '@/components/ui/ActionButton';
+import { SubmitShortcutHint } from '@/components/ui/SubmitShortcutHint';
+import { SUBMIT_SHORTCUT_KEYS, onSubmitShortcut } from '@/utils/submitShortcut';
 import { StatusIcon } from '@/components/ui/StatusIcon';
 import { NotificationBanner } from '@/components/ui/NotificationBanner';
 import { useCodecWithMeta } from '@/hooks/useCodec';
 import { convert } from '@/utils/config-converter';
+import { detectConfigFormat } from '@/utils/config-converter/detect';
+import { useTextFileInput } from '@/hooks/useTextFileInput';
+import { TextFileButton } from '@/components/ui/TextFileButton';
+import { TextFileDropZone } from '@/components/ui/TextFileDropZone';
 import type { ConfigFormat } from '@/utils/config-converter';
 import type { ValidationResult } from '@/utils/config-converter/schema-validator';
 import { downloadText } from '@/utils/download';
@@ -52,6 +58,9 @@ const FORMAT_OPTIONS: { value: ConfigFormat; label: string }[] = [
   { value: 'toml', label: 'TOML' },
   { value: 'dotenv', label: '.env' },
 ];
+
+// 設定ファイルの読み込み上限。設定ファイルとしては十分大きく、YAML 等の解析が重くならない範囲。
+const MAX_FILE_BYTES = 1024 * 1024;
 
 // useCodecWithMeta の initialMeta に安定参照を渡す。毎レンダー新規配列だと
 // 空入力分岐・catch・reset() で setMeta が参照差により不要な再描画を起こすため。
@@ -96,7 +105,25 @@ export function ConfigConverterTool() {
     setIsValidating(false);
   }, [output, error]);
 
+  const file = useTextFileInput({
+    maxBytes: MAX_FILE_BYTES,
+    onLoad: (text, loaded) => {
+      clearValidation();
+      setInput(text);
+      const detected = detectConfigFormat(loaded.name);
+      if (!detected || detected === from) return;
+      setFrom(detected);
+      // 変換元と変換先が同じになると整形になるので、変換先を元の変換元と入れ替える
+      const swapped = detected === to;
+      if (swapped) setTo(from);
+      return `変換元を${FORMAT_LABELS[detected]}${
+        swapped ? `、変換先を${FORMAT_LABELS[from]}` : ''
+      }に切り替えました。`;
+    },
+  });
+
   const handleFromChange = (next: ConfigFormat) => {
+    file.cancel();
     setFrom(next);
     // reset() が meta（warnings）を initialMeta（[]）にリセットする
     reset();
@@ -180,26 +207,31 @@ export function ConfigConverterTool() {
       </div>
 
       <div className="flex flex-col md:flex-row gap-4 items-start">
-        <div className="w-full md:flex-1 min-w-0">
+        <TextFileDropZone file={file} className="w-full md:flex-1 min-w-0">
           <InputField
             id="config-converter-input"
             label={from === to ? `${FORMAT_LABELS[from]} (整形)` : FORMAT_LABELS[from]}
             value={input}
             onChange={(value) => {
+              file.cancel();
               clearValidation();
               setInput(value);
             }}
             multiline
             rows={16}
-            error={error || undefined}
+            error={file.error || error || undefined}
+            hint="ファイルを開く・ドラッグ&ドロップでも入力できます（UTF-8、1 MB まで）。拡張子から変換元を切り替えます"
+            // .env は名前そのもので使われ、accept で絞ると選べない OS があるため絞らない
+            headerRight={<TextFileButton file={file} />}
             onSampleClick={() => {
+              file.cancel();
               clearValidation();
               setInput(SAMPLE[from]);
             }}
             mono
             resize
           />
-        </div>
+        </TextFileDropZone>
         <div className="w-full md:flex-1 min-w-0">
           <OutputField
             id="config-converter-output"
@@ -264,14 +296,10 @@ export function ConfigConverterTool() {
               mono
               resize
               placeholder='{ "$schema": "...", "type": "object", ... }'
-              onKeyDown={(e) => {
-                if (e.nativeEvent.isComposing) return;
-                if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-                  e.preventDefault();
-                  if (!output || !schemaText || isValidating || isPending) return;
-                  handleValidate();
-                }
-              }}
+              onKeyDown={onSubmitShortcut(
+                handleValidate,
+                !!output && !!schemaText && !isValidating && !isPending
+              )}
             />
             <div className="flex items-center gap-3">
               <ActionButton
@@ -279,13 +307,11 @@ export function ConfigConverterTool() {
                 disabled={!output || !schemaText || isValidating || isPending}
                 loading={isValidating}
                 variant="primary"
-                aria-keyshortcuts="Meta+Enter Control+Enter"
+                aria-keyshortcuts={SUBMIT_SHORTCUT_KEYS}
               >
                 {isValidating ? '検証中…' : '検証する'}
               </ActionButton>
-              <kbd className="caption text-muted font-mono" aria-hidden="true">
-                Cmd/Ctrl+Enter
-              </kbd>
+              <SubmitShortcutHint />
             </div>
             {validationResult && (
               <>
@@ -332,6 +358,7 @@ export function ConfigConverterTool() {
       <div className="flex justify-end gap-2">
         <ClearButton
           onClick={() => {
+            file.cancel();
             // reset() が meta（warnings）も initialMeta（[]）にリセットする
             reset();
             clearValidation();

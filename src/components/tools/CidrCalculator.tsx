@@ -9,6 +9,7 @@
 import { useState, useMemo, useRef } from 'react';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { InputField } from '@/components/ui/InputField';
+import { ClearButton } from '@/components/ui/ClearButton';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';
 import { CopyButton } from '@/components/ui/CopyButton';
 import { ToggleGroup } from '@/components/ui/ToggleGroup';
@@ -237,6 +238,24 @@ export function CidrCalculatorTool() {
   const [overlapInput, setOverlapInput] = useState('');
   const sampleIdxRef = useRef(0);
 
+  // クリア: 3 モードの入力をまとめて消す。今のモードの入力欄の見出し行に、入力があるときだけ出す
+  const hasModeInput =
+    mode === 'overlap'
+      ? overlapInput !== ''
+      : mode === 'split'
+        ? input !== '' || newPrefixStr !== ''
+        : input !== '';
+  const clearButton = hasModeInput && (
+    <ClearButton
+      onClick={() => {
+        setInput('');
+        setNewPrefixStr('');
+        setOverlapInput('');
+      }}
+      focusAfterClearId={mode === 'overlap' ? 'overlap-input' : 'cidr-input'}
+    />
+  );
+
   const handleSample = () => {
     setInput(SAMPLES[sampleIdxRef.current % SAMPLES.length]);
     sampleIdxRef.current++;
@@ -292,11 +311,13 @@ export function CidrCalculatorTool() {
   const debouncedOverlapInput = useDebouncedValue(overlapInput, 300);
   const overlapResult = useMemo(() => {
     if (mode !== 'overlap') return null;
+    // クリア直後は debounce を待たずに結果を消す
+    if (overlapInput.trim() === '') return null;
     const lines = debouncedOverlapInput.split('\n');
     // 全行空ならスキップ
     if (lines.every((l) => l.trim() === '')) return null;
     return detectOverlaps(lines);
-  }, [mode, debouncedOverlapInput]);
+  }, [mode, overlapInput, debouncedOverlapInput]);
 
   const overlapRows = useMemo(
     () => (overlapResult ? buildOverlapRows(overlapResult.pairs) : []),
@@ -326,6 +347,7 @@ export function CidrCalculatorTool() {
           placeholder="192.168.1.0/24"
           hint="例: 192.168.1.0/24 / 10.0.0.0/8 / 2001:db8::/32 / ::1/128"
           onSampleClick={handleSample}
+          headerRight={clearButton}
           mono
         />
       )}
@@ -360,6 +382,8 @@ export function CidrCalculatorTool() {
           resize
         />
       )}
+      {/* 重複検出の見出しは長く、スマホ幅で見出し行に並べると折り返して入力欄がずれるため、入力欄の下に置く */}
+      {mode === 'overlap' && clearButton && <div>{clearButton}</div>}
 
       {/* エラー表示（空入力時は表示しない。overlap モードでは行エラーを別途表示するためスキップ） */}
       {mode !== 'overlap' && displayError && (

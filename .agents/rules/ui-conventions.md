@@ -24,12 +24,13 @@ UI コンポーネントの変更時と、Playwright で UI 確認・E2E テス�
 | `ToggleGroup<T>`      | 排他選択トグル（モード切替等）                                                                                                                                                                                                                                                      |
 | `ToggleChips<T>`      | 多選択トグルチップ群。`<fieldset>`/`<legend>` で意味付け、各チップは `aria-pressed` ボタン。`count` prop で件数バッジ表示（マスク検出件数等）、`token` prop で文字トークンを等幅バッジ表示（フラグ g/i/m 等）、`legendVisible={false}` で見出しを sr-only 化（a11y ツリーには残す） |
 | `FileInputButton`     | ファイル選択ボタン。label 内包 input 構造で `:has(input:focus-visible)` によるキーボードフォーカス可視化に対応                                                                                                                                                                      |
+| `TextFileButton`      | テキストファイルを開くボタン（`useTextFileInput` と組み合わせる）。完了は sr-only の aria-live で読み上げる。ドロップ先は `TextFileDropZone` で入力欄を包む                                                                                                                         |
 | `NotificationBanner`  | DADS color-chip 型の通知バナー（variant: warning/error/info/success、title + 本文）                                                                                                                                                                                                 |
 | `StatusBadge`         | 状態を表す filled ピルバッジ（tone: error/success/warning/info）。`decorative` prop で `aria-hidden` を付与し、隣接する通知バナー等が意味を担保する文脈での二重読み上げを抑制できる                                                                                                 |
 | `ChipLabel`           | アウトライン型ラベルチップ（tone: error/info/neutral、任意 icon）                                                                                                                                                                                                                   |
 | `RemoveButton`        | 繰り返しリストの行・カードを取り除くアイコンのみの × ボタン。`label` 必須。クリア・閉じるには使わない                                                                                                                                                                               |
 | `ActionButton`        | 汎用の操作ボタン（variant: primary/secondary/text/danger、`loading` 対応）。サイズは 2.7 節                                                                                                                                                                                         |
-| `ClearButton`         | 入力や結果のクリアボタン                                                                                                                                                                                                                                                            |
+| `ClearButton`         | 入力や結果のクリアボタン。入力があるときだけ出す場合は `focusAfterClearId` で主な入力欄へフォーカスを戻す。同じ画面に複数あるときは `ariaLabel`（「クリア」を含める）で区別する                                                                                                     |
 | `SampleButton`        | サンプル入力ボタン。配置は 2 章「サンプルボタンの配置」                                                                                                                                                                                                                             |
 | `SampleInputGroup`    | 1 回のサンプル入力で同時に埋まる複数欄をまとめるグループ                                                                                                                                                                                                                            |
 | `BareInput`           | ラベルなしの入力欄（グリッド内など）。通常は `InputField` を使う                                                                                                                                                                                                                    |
@@ -96,6 +97,10 @@ hover 等が必要なら、専用 class を `:hover` 擬似クラスごと `@lay
 `src/styles/global.css` の `@source not` 群（対象と理由は同ファイルのコメントが正本）は、実装コード以外に書かれた class 名が本番 CSS に混入するのを防いでいる。不要に見えても削除しない。実装コード以外のディレクトリを新設したら同じ箇所に足す。
 
 `@source not` は `global.css` にだけ置く（パスが `global.css` 基準で、`tests/meta/tailwind-source-exclusions.test.ts` もそこを検査する）。`src/styles/` は Tailwind の scan 対象なので、md（README 等）を置かない。CSS ファイルを足したら `global.css` に `@import` する（漏れは `tests/meta/styles-imports.test.ts` が検出する）。
+
+### 2.10 主ボタンの Cmd/Ctrl+Enter
+
+入力欄の内容をボタンで処理するツールは、入力欄の `onKeyDown` に `onSubmitShortcut(run, canRun)`（`src/utils/submitShortcut.ts`）を渡し、主ボタンに `aria-keyshortcuts={SUBMIT_SHORTCUT_KEYS}`、ボタンの横に `SubmitShortcutHint` を置く。入力するたびに結果が変わるツールには付けない（根拠 `docs/decisions.md [209]`）。
 
 ---
 

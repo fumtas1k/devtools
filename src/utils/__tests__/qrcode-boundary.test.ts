@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { createQrSvg } from '@/utils/qrcode';
+import { createQrSvg, escapeXmlText } from '@/utils/qrcode';
 
 // 生成器の SVG は図形だけで構成される。要素・属性が増えた場合は利用箇所の
 // 信頼境界を再確認する。テキストや URL を受け付ける属性は許可しない。
@@ -56,5 +56,34 @@ describe('QR SVG の信頼境界', () => {
     expect(
       hasOnlyQrGeometry(svg.replace('fill="black"', 'fill="url(https://example.com/x)"'))
     ).toBe(false);
+  });
+});
+
+// issue #1097: QRコード生成ツールは入力全文を SVG の <title> に入れ、SVG 保存は DOM をそのまま
+// 書き出す。XML で使えない文字が残るとファイルが XML として不正になる。
+describe('escapeXmlText', () => {
+  const titleSvg = (text: string) =>
+    `<svg xmlns="http://www.w3.org/2000/svg"><title>QRコード: ${text}</title></svg>`;
+  const parse = (svg: string) => new DOMParser().parseFromString(svg, 'image/svg+xml');
+  const isWellFormed = (svg: string) => parse(svg).getElementsByTagName('parsererror').length === 0;
+  const input = 'a\u001bb\u000cc\u0000d\uFFFEe\uD800f\uDC00\uD800\t\n😀&<>"\'';
+
+  it('陽性対照: 制御文字をそのまま入れた SVG は XML として不正になる', () => {
+    expect(isWellFormed(titleSvg('a\u001bb'))).toBe(false);
+  });
+
+  it('XML で使えない文字を除き、特殊文字を実体参照化して XML として読める', () => {
+    const svg = titleSvg(escapeXmlText(input));
+    expect(isWellFormed(svg)).toBe(true);
+    // タブ・改行・サロゲートペア（絵文字）と特殊文字は残る
+    expect(parse(svg).getElementsByTagName('title')[0].textContent).toBe(
+      'QRコード: abcdef\t\n😀&<>"\''
+    );
+  });
+
+  it('XML で使える文字だけの入力は実体参照化のみ（従来と同じ出力）', () => {
+    expect(escapeXmlText('</title><script>&\'"')).toBe(
+      '&lt;/title&gt;&lt;script&gt;&amp;&#039;&quot;'
+    );
   });
 });

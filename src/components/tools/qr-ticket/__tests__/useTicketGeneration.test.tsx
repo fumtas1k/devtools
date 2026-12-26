@@ -27,6 +27,7 @@ vi.mock('@/utils/qr-ticket', async (importOriginal) => {
 
 vi.mock('@/utils/download', () => ({
   downloadSvg: vi.fn(),
+  downloadPngFromSvgContent: vi.fn(async () => undefined),
 }));
 
 vi.mock('@/utils/zip', () => ({
@@ -274,6 +275,98 @@ describe('useTicketGeneration — downloadSvgQr', () => {
     act(() => result.current.downloadSvgQr(mockQr));
 
     expect(downloadSvg).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('useTicketGeneration — downloadPngQr', () => {
+  const pngQr: GeneratedQr = {
+    _key: 1,
+    ticket: mockSignedTicket,
+    svg: '<svg version="1.1" viewBox="0 0 58 58"><path d="M0,0"/></svg>',
+    qrString: 'qrdata',
+  };
+
+  it('viewBox の整数倍の寸法を付けた SVG とチケットID入りのファイル名で PNG 変換を呼ぶ', async () => {
+    const { downloadPngFromSvgContent } = await import('@/utils/download');
+
+    const { result } = renderHook(() => useTicketGeneration({ cryptoKeyPair: mockCryptoKeyPair }));
+
+    await act(async () => {
+      await result.current.downloadPngQr(pngQr);
+    });
+
+    expect(downloadPngFromSvgContent).toHaveBeenCalledTimes(1);
+    const [svg, filename] = vi.mocked(downloadPngFromSvgContent).mock.calls[0];
+    expect(svg).toMatch(/^<svg width="290" height="290" /);
+    expect(filename).toBe('ticket-T-00001.png');
+    expect(result.current.downloadError).toBe('');
+  });
+
+  it('PNG 変換が reject すると downloadError がセットされ、再生成で消える', async () => {
+    const { downloadPngFromSvgContent } = await import('@/utils/download');
+    vi.mocked(downloadPngFromSvgContent).mockRejectedValueOnce(
+      new Error('PNG への変換に失敗しました')
+    );
+
+    const { result } = renderHook(() => useTicketGeneration({ cryptoKeyPair: mockCryptoKeyPair }));
+
+    await act(async () => {
+      await result.current.downloadPngQr(pngQr);
+    });
+    expect(result.current.downloadError).toBe('PNG への変換に失敗しました');
+
+    act(() => {
+      result.current.setEventId('event-test');
+      result.current.setExpiry('2099-12-31T23:59');
+    });
+    await act(async () => {
+      await result.current.generate();
+    });
+    expect(result.current.downloadError).toBe('');
+  });
+
+  it('PNG 変換を待つ間に再生成されたら、古い変換の失敗は表示しない', async () => {
+    const { downloadPngFromSvgContent } = await import('@/utils/download');
+    let rejectPng: (e: Error) => void = () => {};
+    vi.mocked(downloadPngFromSvgContent).mockImplementationOnce(
+      () =>
+        new Promise<void>((_, reject) => {
+          rejectPng = reject;
+        })
+    );
+
+    const { result } = renderHook(() => useTicketGeneration({ cryptoKeyPair: mockCryptoKeyPair }));
+    act(() => {
+      result.current.setEventId('event-test');
+      result.current.setExpiry('2099-12-31T23:59');
+    });
+
+    let pending: Promise<void> = Promise.resolve();
+    act(() => {
+      pending = result.current.downloadPngQr(pngQr);
+    });
+    await act(async () => {
+      await result.current.generate();
+    });
+    await act(async () => {
+      rejectPng(new Error('PNG への変換に失敗しました'));
+      await pending;
+    });
+
+    expect(result.current.downloadError).toBe('');
+  });
+
+  it('viewBox の無い SVG では変換を呼ばずに downloadError をセットする', async () => {
+    const { downloadPngFromSvgContent } = await import('@/utils/download');
+
+    const { result } = renderHook(() => useTicketGeneration({ cryptoKeyPair: mockCryptoKeyPair }));
+
+    await act(async () => {
+      await result.current.downloadPngQr({ ...pngQr, svg: '<svg>dummy</svg>' });
+    });
+
+    expect(downloadPngFromSvgContent).not.toHaveBeenCalled();
+    expect(result.current.downloadError).toMatch(/viewBox/);
   });
 });
 

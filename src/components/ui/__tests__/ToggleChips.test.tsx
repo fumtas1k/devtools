@@ -159,6 +159,19 @@ describe('ToggleChips', () => {
       );
       expect(container.querySelector('.toggle-chip__token')).toBeNull();
     });
+
+    it('token とラベルの可視テキストが空白で区切られ、aria-label に含まれる形になる（WCAG 2.5.3・#1091）', () => {
+      render(
+        <ToggleChips
+          legend="テスト"
+          options={[{ value: 'u', label: 'Unicode', token: 'u', ariaLabel: 'u: Unicode' }]}
+          selected={() => false}
+          onToggle={noop}
+        />
+      );
+      // 空白がないと可視テキストが「uUnicode」になり、aria-label「u: Unicode」に含まれない
+      expect(screen.getByRole('button', { name: 'u: Unicode' }).textContent).toBe('u Unicode');
+    });
   });
 
   describe('aria-pressed とクリック', () => {

@@ -107,7 +107,8 @@ const toolEntries: Tool[] = [
   {
     slug: 'base64',
     name: 'Base64 エンコード/デコード',
-    description: 'テキストと Base64 を相互変換します。標準・URL-safe 両形式に対応',
+    description:
+      'テキスト・ファイルと Base64 を相互変換します。標準・URL-safe・Data URI に対応し、バイナリは 16 進表示・保存できます',
     category: 'encode',
     yomi: 'べーすろくじゅうよんえんこーど',
   },
@@ -318,3 +319,60 @@ export const categoryLabel: Record<ToolCategory, string> = {
 };
 
 export const categories: ToolCategory[] = ['generate', 'code', 'encode', 'convert'];
+
+/**
+ * 関連ツールのまとまり（docs/decisions.md [210]）。同じまとまりのツールを、各ツールページの末尾に
+ * 「関連ツール」として出す。1 つのツールが複数のまとまりに入ってよい。表示はまとまりの順、
+ * まとまりの中は書いた順で、重複を除いて先頭から `MAX_RELATED_TOOLS` 件まで。
+ * どのまとまりにも入らないツールには表示しない。
+ */
+export const relatedToolGroups: readonly (readonly string[])[] = [
+  // 証明書・鍵
+  ['cert-decoder', 'key-converter', 'csr-generator'],
+  // SAML の署名検証・復号には証明書と鍵を扱う
+  ['saml-decoder', 'cert-decoder', 'key-converter'],
+  // JWT
+  ['jwt-decoder', 'jwt-generator'],
+  // SSO の調査（SAML と OIDC の ID トークン）
+  ['saml-decoder', 'jwt-decoder'],
+  // パスキー
+  ['webauthn-decoder', 'passkey-diagnostics'],
+  // QR・バーコード
+  ['qr-code', 'qr-reader', 'qr-ticket', 'jan-code', 'gs1-databar'],
+  // 2 段階認証の QR
+  ['totp-hotp', 'qr-reader', 'qr-code'],
+  // JSON・設定ファイル
+  ['json-formatter', 'json-diff', 'json-csv', 'json-xml', 'config-converter'],
+  // エンコード
+  ['base64', 'url-encode', 'encoding-converter'],
+  // バイナリの扱い（ファイルのハッシュと Base64 化）
+  ['hash-calculator', 'base64'],
+  // 文字数・バイト数と文字コード
+  ['char-count', 'encoding-converter'],
+  // ID
+  ['ulid-generator', 'uuid-v7'],
+  // ダミーデータ・テキスト
+  ['dummy-text', 'dummy-personal-data'],
+  ['markdown-editor', 'char-count'],
+  // データベース
+  ['sql-formatter', 'ddl-er-diagram', 'dsn-builder'],
+  // 共有前の確認（秘密情報・個人情報）
+  ['secret-scrubber', 'har-viewer', 'clipboard-inspector', 'mcp-config-inspector'],
+];
+
+export const MAX_RELATED_TOOLS = 5;
+
+/** ツールページの末尾に出す関連ツール（自分自身は含めない） */
+export function getRelatedTools(slug: string): Tool[] {
+  const slugs: string[] = [];
+  for (const group of relatedToolGroups) {
+    if (!group.includes(slug)) continue;
+    for (const other of group) {
+      if (other !== slug && !slugs.includes(other)) slugs.push(other);
+    }
+  }
+  return slugs
+    .slice(0, MAX_RELATED_TOOLS)
+    .map((s) => tools.find((t) => t.slug === s))
+    .filter((t): t is Tool => t !== undefined);
+}

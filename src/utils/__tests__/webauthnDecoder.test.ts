@@ -21,6 +21,12 @@ describe('WebAuthn clientDataJSON の読み取り', () => {
     });
   });
 
+  it('challenge が文字列なら含め、それ以外は含めない', () => {
+    const base = { type: 'webauthn.get', origin: 'https://example.test' };
+    expect(decodeClientData(fixture({ ...base, challenge: 'abc_-' })).challenge).toBe('abc_-');
+    expect(decodeClientData(fixture({ ...base, challenge: 1 }))).not.toHaveProperty('challenge');
+  });
+
   it('不正な外側 JSON と必要なフィールドの欠落を拒否する（陽性対照）', () => {
     expect(() => decodeClientData('{')).toThrow('レスポンス JSON が不正');
     expect(() => decodeClientData('{}')).toThrow('response.clientDataJSON が必要');

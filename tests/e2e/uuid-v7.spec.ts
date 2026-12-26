@@ -215,6 +215,71 @@ test.describe('UUID v7 生成（production CSP 適用）', () => {
     });
   });
 
+  test('既存の UUID v7 を解析してタイムスタンプとフィールド分解を表示する（CSP 違反なし）', async ({
+    browser,
+  }) => {
+    await withProductionCsp(browser, '/tools/uuid-v7', async (page) => {
+      const input = page.getByRole('textbox', { name: 'UUID', exact: true });
+      await page.getByRole('button', { name: 'サンプルを入力' }).click();
+      await expect(input).toHaveValue('017f22e2-79b0-7cc3-98c4-dc0c0c07398f');
+
+      const result = page.getByLabel('UUID の解析結果');
+      await expect(result).toContainText('v7: Unix 時刻ベース（ソート可能）');
+      await expect(result).toContainText('RFC 9562（RFC 4122）');
+      await expect(result).toContainText('2022-02-22T19:22:22.000Z');
+      // 生成結果が無くても、解析した v7 のフィールド分解パネルを出す
+      await expect(page.locator('table')).toHaveCount(0);
+      await expect(page.getByText('フィールド分解', { exact: true })).toBeVisible();
+
+      await page.getByRole('button', { name: 'クリア' }).click();
+      await expect(input).toHaveValue('');
+      await expect(input).toBeFocused();
+      await expect(result).toHaveCount(0);
+      await expect(page.getByText('フィールド分解', { exact: true })).toHaveCount(0);
+    });
+  });
+
+  test('UUID v1 は clock_seq と node も表示し、ハイフンなしの大文字も読める（CSP 違反なし）', async ({
+    browser,
+  }) => {
+    await withProductionCsp(browser, '/tools/uuid-v7', async (page) => {
+      const input = page.getByRole('textbox', { name: 'UUID', exact: true });
+      // RFC 9562 Appendix A.1 のテストベクタ
+      await input.fill('C232AB00941411ECB3C89F6BDECED846');
+      const result = page.getByLabel('UUID の解析結果');
+      await expect(result).toContainText('c232ab00-9414-11ec-b3c8-9f6bdeced846');
+      await expect(result).toContainText('v1: 時刻ベース');
+      await expect(result).toContainText('2022-02-22T19:22:22.000Z');
+      await expect(result).toContainText('9f:6b:de:ce:d8:46');
+      await expect(page.getByText('フィールド分解', { exact: true })).toHaveCount(0);
+
+      await input.fill('6ba7b810-9dad-41d1-80b4-00c04fd430c8');
+      await expect(result).toContainText('v4: ランダム');
+      await expect(result).toContainText('含まない');
+    });
+  });
+
+  test('不正な UUID は理由を示すエラーを出す（CSP 違反なし）', async ({ browser }) => {
+    await withProductionCsp(browser, '/tools/uuid-v7', async (page) => {
+      const input = page.getByRole('textbox', { name: 'UUID', exact: true });
+
+      await input.fill('017f22e2-79b0-7cc3-98c4');
+      await expect(page.getByRole('alert')).toHaveText('UUID は 16 進数 32 桁です');
+      await expect(page.getByText('入力は 20 桁です')).toBeVisible();
+      await expect(input).toHaveAttribute('aria-invalid', 'true');
+
+      await input.fill('017f22e2-79b0-7cc3-98c4-dc0c0c07398g');
+      await expect(page.getByRole('alert')).toContainText('使えない文字が含まれています');
+      await expect(page.getByText('使えない文字: g', { exact: true })).toBeVisible();
+
+      await input.fill('01ARZ3NDEKTSV4RRFFQ69G5FAV');
+      await expect(page.getByRole('alert')).toHaveText(
+        'ULID の形式です。ULID 生成ツールで解析できます'
+      );
+      await expect(page.getByLabel('UUID の解析結果')).toHaveCount(0);
+    });
+  });
+
   // 陽性対照 — ゲート自体の動作確認
   test('applyProductionCsp は実際に CSP 違反を捕捉する（ゲート自体の動作確認）', async ({
     browser,

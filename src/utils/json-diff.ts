@@ -1,5 +1,6 @@
 import type { Node } from 'jsonc-parser';
 import { formatErrorLabel } from './json-formatter/errors';
+import { formatJson } from './json-formatter/format';
 import { parseJson } from './json-formatter/parse';
 
 export const MAX_JSON_DIFF_INPUT = 262_144;
@@ -146,7 +147,14 @@ export function compareJson(before: string, after: string): CompareResult {
   return compareDocuments(left, right);
 }
 
-function compareDocuments(left: Document, right: Document): CompareResult {
+type ChangeVisitor = (
+  kind: JsonChange['kind'],
+  parts: readonly string[],
+  a?: Node,
+  b?: Node
+) => void;
+
+function compareDocuments(left: Document, right: Document, visit?: ChangeVisitor): CompareResult {
   let total = 0;
   const changes: JsonChange[] = [];
   const beforeRanges: JsonDiffRange[] = [];
@@ -159,6 +167,7 @@ function compareDocuments(left: Document, right: Document): CompareResult {
   };
   function emit(kind: JsonChange['kind'], a?: Node, b?: Node) {
     total++;
+    visit?.(kind, parts, a, b);
     if (a) beforeRanges.push(range(a, kind === 'removed'));
     if (b) afterRanges.push(range(b, kind === 'added'));
     if (changes.length >= MAX_VISIBLE_CHANGES) return;
@@ -219,4 +228,60 @@ function compareDocuments(left: Document, right: Document): CompareResult {
     beforeRanges: beforeRanges.sort(byStart),
     afterRanges: afterRanges.sort(byStart),
   };
+}
+
+/** JSON Pointer（RFC 6901）。画面用の displayPath と違い、長くても省略しない */
+function pointer(parts: readonly string[]): string {
+  return parts.map((part) => '/' + part.replaceAll('~', '~0').replaceAll('/', '~1')).join('');
+}
+
+/** 書き出しの上限（UTF-16 コード単位）。差分件数 × パス長で膨らむ入力でタブを落とさないため */
+export const MAX_JSON_DIFF_EXPORT = 32 * 1024 * 1024;
+
+export type JsonDiffExport = { ok: true; json: string } | { ok: false; error: string };
+
+/**
+ * 全ての差分を保存用の JSON（2 スペースで整形）にする。
+ *
+ * 画面の変更点一覧（先頭 200 件・値は 500 コード単位までの抜粋）と違い、件数も値も省略しない。
+ * 値は原文の span をそのまま埋め込むので、大きな整数や数値表記を失わない。
+ * 形式: `{"total": 件数, "changes": [{"kind": "added|removed|changed", "path": JSON Pointer, "before"?: 値, "after"?: 値}]}`
+ * パスを省略しないため、深く長いキーの下に多数の差分があると書き出しが膨らむ。上限を超えたら書き出さない。
+ */
+export function exportJsonDiff(beforeText: string, afterText: string): JsonDiffExport {
+  const left = prepare(beforeText);
+  const right = prepare(afterText);
+  if (typeof left === 'string' || typeof right === 'string') {
+    return { ok: false, error: '入力を修正してから再度比較してください。' };
+  }
+  const entries: string[] = [];
+  let length = 0;
+  let tooLarge = false;
+  compareDocuments(left, right, (kind, parts, a, b) => {
+    if (tooLarge) return;
+    let entry = `{"kind":${JSON.stringify(kind)},"path":${JSON.stringify(pointer(parts))}`;
+    if (a) entry += `,"before":${source(left, a)}`;
+    if (b) entry += `,"after":${source(right, b)}`;
+    entry += '}';
+    length += entry.length + 1;
+    if (length > MAX_JSON_DIFF_EXPORT) {
+      tooLarge = true;
+      entries.length = 0;
+      return;
+    }
+    entries.push(entry);
+  });
+  const tooLargeError = {
+    ok: false,
+    error: '差分が大きすぎて保存できません。比較する範囲を絞ってください。',
+  } as const;
+  if (tooLarge) return tooLargeError;
+  const raw = `{"total":${entries.length},"changes":[${entries.join(',')}]}`;
+  const parsed = parseJson(raw);
+  // 原文の span は strict パース済みなので、組み立てた JSON も必ずパースできる
+  if (!parsed.ok) return { ok: false, error: '差分を保存できませんでした。' };
+  const json = formatJson(raw, parsed.root, '2');
+  // 整形でインデントが増えて上限を超えることがある
+  if (json.length > MAX_JSON_DIFF_EXPORT * 2) return tooLargeError;
+  return { ok: true, json };
 }

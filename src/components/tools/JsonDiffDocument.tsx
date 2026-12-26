@@ -53,7 +53,7 @@ export function JsonDiffDocument({ id, side, text, ranges }: Props) {
         ref={viewer}
         aria-describedby={id}
         tabIndex={0}
-        className="max-h-96 overflow-auto rounded-md border border-default bg-subtle p-3 font-mono whitespace-pre-wrap wrap-anywhere"
+        className="focus-inset max-h-96 overflow-auto rounded-md border border-default bg-subtle p-3 font-mono whitespace-pre-wrap wrap-anywhere"
       >
         <code>{content}</code>
       </pre>

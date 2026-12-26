@@ -120,3 +120,88 @@ describe('TotpHotpGenerator — ランダム生成 連打の re-announce (#538)'
     expect(secondSpan).not.toBe(firstSpan);
   });
 });
+
+// ─────────────────────────────────────────────────────────────────────────────
+// #1085: otpauth:// URI の読み込みと QR コードの表示
+// ─────────────────────────────────────────────────────────────────────────────
+describe('TotpHotpGenerator — otpauth URI の読み込みと QR 表示 (#1085)', () => {
+  const IMPORT_LABEL = 'otpauth:// URI から読み込む（任意）';
+
+  function importUri(uri: string) {
+    fireEvent.change(screen.getByLabelText(IMPORT_LABEL), { target: { value: uri } });
+    fireEvent.click(screen.getByRole('button', { name: '読み込む' }));
+  }
+
+  it('HOTP の URI を読むとモード・各欄に反映し、URI 欄は空に戻す', () => {
+    render(<TotpHotpGeneratorTool />);
+    importUri(
+      'otpauth://hotp/Corp:bob?secret=JBSWY3DPEHPK3PXP&issuer=Corp&algorithm=SHA256&digits=8&counter=42'
+    );
+
+    expect(screen.getByLabelText<HTMLInputElement>('Base32 シークレット').value).toBe(
+      'JBSWY3DPEHPK3PXP'
+    );
+    expect(screen.getByLabelText<HTMLInputElement>('カウンタ').value).toBe('42');
+    expect(screen.getByRole('button', { name: 'HOTP' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'SHA-256' }).getAttribute('aria-pressed')).toBe(
+      'true'
+    );
+    expect(screen.getByRole('button', { name: '8桁' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByLabelText<HTMLInputElement>('発行者名').value).toBe('Corp');
+    expect(screen.getByLabelText<HTMLInputElement>('アカウント').value).toBe('bob');
+    // secret を含む URI を入力欄に残さない
+    expect(screen.getByLabelText<HTMLInputElement>(IMPORT_LABEL).value).toBe('');
+    expect(screen.getByText('URI の内容を各欄に反映しました')).toBeTruthy();
+  });
+
+  it('不正な URI はエラーを出し、既存の設定を変えない（陽性対照）', () => {
+    render(<TotpHotpGeneratorTool />);
+    importUri('otpauth://totp/x?secret=JBSWY3DPEHPK3PXP&period=45');
+
+    expect(screen.getByRole('alert').textContent).toContain('period=45');
+    expect(screen.getByLabelText<HTMLInputElement>('Base32 シークレット').value).toBe(
+      SAMPLE_SECRET_BASE32
+    );
+    expect(screen.getByLabelText<HTMLInputElement>(IMPORT_LABEL).value).toContain('period=45');
+  });
+
+  it('QR コードは自動で出さず、押したときだけ表示する', () => {
+    const { container } = render(<TotpHotpGeneratorTool />);
+    importUri('otpauth://totp/Example:alice?secret=JBSWY3DPEHPK3PXP&issuer=Example');
+
+    expect(container.querySelector('[data-testid="totp-qr-container"] svg')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'QR コードを表示' }));
+
+    const svg = container.querySelector('[data-testid="totp-qr-container"] svg');
+    expect(svg).not.toBeNull();
+    expect(svg!.getAttribute('role')).toBe('img');
+    // 読み上げ名に URI（= secret）を入れない
+    expect(svg!.querySelector('title')!.textContent).not.toContain('JBSWY3DPEHPK3PXP');
+
+    fireEvent.click(screen.getByRole('button', { name: 'QR コードを隠す' }));
+    expect(container.querySelector('[data-testid="totp-qr-container"] svg')).toBeNull();
+  });
+
+  it('URI が作れなくなると QR の表示を解除し、再び作れても自動では出ない', () => {
+    const { container } = render(<TotpHotpGeneratorTool />);
+    importUri('otpauth://totp/Example:alice?secret=JBSWY3DPEHPK3PXP&issuer=Example');
+    fireEvent.click(screen.getByRole('button', { name: 'QR コードを表示' }));
+
+    fireEvent.change(screen.getByLabelText('アカウント'), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText('アカウント'), { target: { value: 'carol' } });
+    expect(container.querySelector('[data-testid="totp-qr-container"] svg')).toBeNull();
+    expect(screen.getByRole('button', { name: 'QR コードを表示' })).toBeTruthy();
+  });
+
+  it('QR 表示中にシークレットが変わると表示を解除する', () => {
+    const { container } = render(<TotpHotpGeneratorTool />);
+    importUri('otpauth://totp/Example:alice?secret=JBSWY3DPEHPK3PXP&issuer=Example');
+    fireEvent.click(screen.getByRole('button', { name: 'QR コードを表示' }));
+    expect(container.querySelector('[data-testid="totp-qr-container"] svg')).not.toBeNull();
+
+    fireEvent.change(screen.getByLabelText('Base32 シークレット'), {
+      target: { value: SAMPLE_SECRET_BASE32 },
+    });
+    expect(container.querySelector('[data-testid="totp-qr-container"] svg')).toBeNull();
+  });
+});
