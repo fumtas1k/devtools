@@ -5,7 +5,15 @@ import { ClearButton } from '@/components/ui/ClearButton';
 import { InputField } from '@/components/ui/InputField';
 import { SampleButton } from '@/components/ui/SampleButton';
 import { SampleInputGroup } from '@/components/ui/SampleInputGroup';
-import { compareJson, type JsonChange } from '@/utils/json-diff';
+import { TextFileButton } from '@/components/ui/TextFileButton';
+import { TextFileDropZone } from '@/components/ui/TextFileDropZone';
+import { useTextFileInput } from '@/hooks/useTextFileInput';
+import { compareJson, MAX_JSON_DIFF_INPUT, type JsonChange } from '@/utils/json-diff';
+
+// 比較できるのは UTF-16 で MAX_JSON_DIFF_INPUT 単位まで。UTF-8 は 1 単位あたり最大 3 バイト
+// （サロゲートペアは 2 単位で 4 バイト）なので、これを超えるファイルは必ず上限を超える。
+// 下回っても上限を超える場合は、比較時に compareJson がエラーを返す。
+const MAX_FILE_BYTES = MAX_JSON_DIFF_INPUT * 3;
 
 const LABELS: Record<JsonChange['kind'], string> = {
   added: '追加',
@@ -18,23 +26,44 @@ export function JsonDiff() {
   const [after, setAfter] = useState('');
   const [result, setResult] = useState<ReturnType<typeof compareJson>>();
 
+  const beforeFile = useTextFileInput({
+    maxBytes: MAX_FILE_BYTES,
+    onLoad: (text) => {
+      setBefore(text);
+      setResult(undefined);
+    },
+  });
+  const afterFile = useTextFileInput({
+    maxBytes: MAX_FILE_BYTES,
+    onLoad: (text) => {
+      setAfter(text);
+      setResult(undefined);
+    },
+  });
+
   function changeBefore(value: string) {
+    beforeFile.cancel();
     setBefore(value);
     setResult(undefined);
   }
 
   function changeAfter(value: string) {
+    afterFile.cancel();
     setAfter(value);
     setResult(undefined);
   }
 
   function fillSample() {
+    beforeFile.cancel();
+    afterFile.cancel();
     setBefore('{\n  "name": "demo",\n  "version": 1,\n  "preview": false\n}');
     setAfter('{\n  "name": "demo",\n  "version": 2,\n  "region": "jp"\n}');
     setResult(undefined);
   }
 
   function clear() {
+    beforeFile.cancel();
+    afterFile.cancel();
     setBefore('');
     setAfter('');
     setResult(undefined);
@@ -44,33 +73,55 @@ export function JsonDiff() {
     <div className="space-y-6">
       <SampleInputGroup label="比較するJSON">
         <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
-          <InputField
-            id="json-diff-before"
-            label="変更前のJSON"
-            value={before}
-            onChange={changeBefore}
-            headerRight={<SampleButton onClick={fillSample}>両方にサンプルを入力</SampleButton>}
-            error={result?.ok === false ? result.beforeError : undefined}
-            multiline
-            rows={8}
-            resize
-            mono
-            autoComplete="off"
-            spellCheck={false}
-          />
-          <InputField
-            id="json-diff-after"
-            label="変更後のJSON"
-            value={after}
-            onChange={changeAfter}
-            error={result?.ok === false ? result.afterError : undefined}
-            multiline
-            rows={8}
-            resize
-            mono
-            autoComplete="off"
-            spellCheck={false}
-          />
+          <TextFileDropZone file={beforeFile}>
+            <InputField
+              id="json-diff-before"
+              label="変更前のJSON"
+              value={before}
+              onChange={changeBefore}
+              headerRight={
+                <>
+                  <TextFileButton
+                    file={beforeFile}
+                    accept=".json,application/json"
+                    ariaLabel="変更前のファイルを開く"
+                  />
+                  <SampleButton onClick={fillSample}>両方にサンプルを入力</SampleButton>
+                </>
+              }
+              stackHeaderOnMobile
+              error={beforeFile.error || (result?.ok === false ? result.beforeError : undefined)}
+              multiline
+              rows={8}
+              resize
+              mono
+              autoComplete="off"
+              spellCheck={false}
+            />
+          </TextFileDropZone>
+          <TextFileDropZone file={afterFile}>
+            <InputField
+              id="json-diff-after"
+              label="変更後のJSON"
+              value={after}
+              onChange={changeAfter}
+              headerRight={
+                <TextFileButton
+                  file={afterFile}
+                  accept=".json,application/json"
+                  ariaLabel="変更後のファイルを開く"
+                />
+              }
+              stackHeaderOnMobile
+              error={afterFile.error || (result?.ok === false ? result.afterError : undefined)}
+              multiline
+              rows={8}
+              resize
+              mono
+              autoComplete="off"
+              spellCheck={false}
+            />
+          </TextFileDropZone>
         </div>
       </SampleInputGroup>
       <div className="flex flex-wrap items-center gap-3">
@@ -84,7 +135,8 @@ export function JsonDiff() {
         <ClearButton onClick={clear} />
       </div>
       <p className="text-muted">
-        入力は外部に送信せず、履歴も保存しません。オブジェクトのキー順と空白は無視し、配列は同じ位置の要素を比較します。
+        入力は外部に送信せず、履歴も保存しません。オブジェクトのキー順と空白は無視し、配列は同じ位置の要素を比較します。JSON
+        はファイルを開く・各欄へのドラッグ&ドロップでも入力できます（UTF-8）。
       </p>
       <section aria-labelledby="json-diff-heading" className="space-y-3">
         <h2 id="json-diff-heading" className="text-lg font-bold text-default">

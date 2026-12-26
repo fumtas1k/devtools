@@ -18,6 +18,9 @@ import {
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { downloadText } from '@/utils/download';
 import { useCodecWithMeta } from '@/hooks/useCodec';
+import { useTextFileInput } from '@/hooks/useTextFileInput';
+import { TextFileButton } from '@/components/ui/TextFileButton';
+import { TextFileDropZone } from '@/components/ui/TextFileDropZone';
 import { useDynamicStyleSheet } from '@/hooks/useDynamicStyleSheet';
 
 type Mode = 'format' | 'minify';
@@ -41,6 +44,9 @@ const SAMPLE = `{
   "contact": { "email": "info@tokyo-tower.jp", "tel": "03-3433-5111" },
   "renovated": null
 }`;
+
+// 読み込めるファイルの上限。大きな JSON もツリーは仮想スクロールで扱える（ツリー構築の保留は下の閾値）。
+const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
 // 整形済みテキストがこの長さ（文字数）を超えたら、ツリーの自動構築を保留する。
 const TREE_GUARD_THRESHOLD = 500_000;
@@ -102,6 +108,12 @@ export function JsonFormatter() {
     INITIAL_META,
     [mode, indent]
   );
+
+  const file = useTextFileInput({ maxBytes: MAX_FILE_BYTES, onLoad: (text) => setInput(text) });
+  const editInput = (value: string) => {
+    file.cancel();
+    setInput(value);
+  };
 
   const [query, setQuery] = useState('');
   const debouncedQuery = useDebouncedValue(query, 200);
@@ -201,6 +213,7 @@ export function JsonFormatter() {
     view === 'type' ? typeOutput : view === 'mask' ? maskOutput : displayOutput;
 
   const handleClear = () => {
+    file.cancel();
     reset();
     setQuery('');
     setView('text');
@@ -360,19 +373,25 @@ export function JsonFormatter() {
               結果へ移動
             </button>
           </div>
-          <InputField
-            id="json-formatter-input"
-            label="入力"
-            value={input}
-            onChange={setInput}
-            placeholder='{"hello": "world"}'
-            multiline
-            rows={18}
-            error={error || undefined}
-            onSampleClick={() => setInput(SAMPLE)}
-            mono
-            resize
-          />
+          <TextFileDropZone file={file}>
+            <InputField
+              id="json-formatter-input"
+              label="入力"
+              value={input}
+              onChange={editInput}
+              placeholder='{"hello": "world"}'
+              multiline
+              rows={18}
+              error={file.error || error || undefined}
+              hint="ファイルを開く・ドラッグ&ドロップでも入力できます（UTF-8、10 MB まで）"
+              headerRight={
+                <TextFileButton file={file} accept=".json,.geojson,.har,application/json" />
+              }
+              onSampleClick={() => editInput(SAMPLE)}
+              mono
+              resize
+            />
+          </TextFileDropZone>
         </div>
 
         <div
