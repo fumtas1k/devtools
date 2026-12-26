@@ -1036,7 +1036,8 @@ eventId|ticketId|timestamp|name|category|signature
 
 - シークレット鍵はサーバーへ一切送信しない（すべてクライアント計算）
 - シークレット入力は `type="password"` 規定、ページ離脱で State 消去
-- otpauth URI の QR コードは自動表示しない（押したときだけ描画し、URI が作れなくなったら表示を解除する）。secret を含む QR を自動表示すると画面録画等での意図せず露出リスクがあるため（`docs/decisions.md` [205]）
+- URI 読み込み欄は平文の text 入力（貼り付けた URI を確認できるようにするため）。読み込みに成功したら空に戻し、`autocomplete="off"` を付ける
+- otpauth URI の QR コードは自動表示しない（押したときだけ描画し、シークレットが変わったときや URI が作れなくなったときは表示を解除する）。secret を含む QR を自動表示すると画面録画等での意図せず露出リスクがあるため（`docs/decisions.md` [205]）
 
 **制約:**
 

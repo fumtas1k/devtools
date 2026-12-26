@@ -192,4 +192,16 @@ describe('TotpHotpGenerator — otpauth URI の読み込みと QR 表示 (#1085)
     expect(container.querySelector('[data-testid="totp-qr-container"] svg')).toBeNull();
     expect(screen.getByRole('button', { name: 'QR コードを表示' })).toBeTruthy();
   });
+
+  it('QR 表示中にシークレットが変わると表示を解除する', () => {
+    const { container } = render(<TotpHotpGeneratorTool />);
+    importUri('otpauth://totp/Example:alice?secret=JBSWY3DPEHPK3PXP&issuer=Example');
+    fireEvent.click(screen.getByRole('button', { name: 'QR コードを表示' }));
+    expect(container.querySelector('[data-testid="totp-qr-container"] svg')).not.toBeNull();
+
+    fireEvent.change(screen.getByLabelText('Base32 シークレット'), {
+      target: { value: SAMPLE_SECRET_BASE32 },
+    });
+    expect(container.querySelector('[data-testid="totp-qr-container"] svg')).toBeNull();
+  });
 });

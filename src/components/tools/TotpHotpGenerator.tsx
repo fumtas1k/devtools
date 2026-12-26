@@ -183,6 +183,8 @@ export function TotpHotpGeneratorTool() {
   // counter のリセットは「ランダム生成時のみ」という別軸の責務なので呼び出し側で行う。
   const replaceSecret = (next: string) => {
     setSecretBase32(next);
+    // 別の secret の QR を押さずに出さないよう、secret が変わったら QR の表示も解除する。
+    setShowQr(false);
     setCurrentCode('');
     setHotpCode('');
     setVerificationResult(null);
@@ -631,13 +633,16 @@ export function TotpHotpGeneratorTool() {
           {otpauthUri && (
             <div className="space-y-3">
               <div className="flex flex-wrap items-center gap-3">
-                <ActionButton onClick={() => setShowQr((v) => !v)} aria-expanded={showQr}>
+                <ActionButton onClick={() => setShowQr((v) => !v)}>
                   {showQr ? 'QR コードを隠す' : 'QR コードを表示'}
                 </ActionButton>
                 <span className="caption text-muted">
                   QR コードには secret が含まれます。画面共有や録画に注意してください。
                 </span>
               </div>
+              {showQr && !qrSvg && (
+                <ErrorMessage message="QR コードを生成できませんでした。発行者名やアカウントが長すぎる可能性があります。" />
+              )}
               {qrSvg && (
                 <div className="flex flex-col items-center gap-3">
                   <div
