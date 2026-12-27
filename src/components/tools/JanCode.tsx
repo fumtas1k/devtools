@@ -190,6 +190,7 @@ export function JanCodeTool() {
               setInput('');
               setError('');
             }}
+            focusAfterClearId="jan-input"
           />
         </div>
       )}

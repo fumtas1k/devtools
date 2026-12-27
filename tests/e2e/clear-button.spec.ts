@@ -179,4 +179,57 @@ test.describe('クリアボタン', () => {
       await expect(clear1).toHaveCount(0);
     });
   });
+  // 既存のクリアにも同じくフォーカスを戻す（issue #1108。ULID / UUID v7 の解析は各ツールの spec で確認済み）
+  const focusCases: {
+    name: string;
+    path: string;
+    inputId: string;
+    value: string;
+    initiallyVisible?: boolean;
+  }[] = [
+    { name: 'JANコード', path: '/tools/jan-code', inputId: 'jan-input', value: '491234567890' },
+    {
+      name: 'JWTデコーダー',
+      path: '/tools/jwt-decoder',
+      inputId: 'jwt-input',
+      value: 'eyJhbGciOiJIUzI1NiJ9.e30.x',
+    },
+    {
+      name: 'JWT生成',
+      path: '/tools/jwt-generator',
+      inputId: 'jwt-gen-payload',
+      value: '{"sub":"1"}',
+    },
+    { name: 'SAMLデコーダ', path: '/tools/saml-decoder', inputId: 'saml-input', value: 'PHNhbWw+' },
+    {
+      name: 'シークレットスクラバー',
+      path: '/tools/secret-scrubber',
+      inputId: 'secret-scrubber-input',
+      value: 'password=example',
+    },
+    {
+      name: 'TOTP/HOTP',
+      path: '/tools/totp-hotp',
+      inputId: 'totp-secret',
+      value: 'JBSWY3DPEHPK3PXP',
+      // 初期表示でサンプルのシークレットが入っているため、最初からクリアが出ている
+      initiallyVisible: true,
+    },
+  ];
+
+  for (const c of focusCases) {
+    test(`${c.name}: クリア後に入力欄へフォーカスを戻す`, async ({ browser }) => {
+      await withProductionCsp(browser, c.path, async (page) => {
+        await expect(clearButton(page)).toHaveCount(c.initiallyVisible ? 1 : 0);
+        const input = page.locator(`#${c.inputId}`);
+        await input.fill(c.value);
+        await expect(clearButton(page)).toHaveCount(1);
+
+        await clearButton(page).click();
+        await expect(input).toHaveValue('');
+        await expect(input).toBeFocused();
+        await expect(clearButton(page)).toHaveCount(0);
+      });
+    });
+  }
 });

@@ -280,14 +280,14 @@ team 体制を前提としており、solo dev には直接適用できない。
 
 **bot push の実体は「PR diff の一部」**:
 
-`update-visual-baseline.yml` の最終 step は `git push` で baseline を更新するが:
+`update-visual-baseline.yml` は生成 job（read 権限で npm・playwright を動かす）と push job（npm を動かさず、artifact の PNG だけを検査して `git push`）に分かれている（`docs/decisions.md` [213]）。push は:
 
-- `actions/checkout@v6` の `ref: ${{ github.head_ref || github.ref_name }}` により
-  bot は **PR の feature branch に push する**（develop に直 push しない）。
+- 生成 job が checkout した `${{ github.head_ref || github.ref_name }}` の commit に重ねて、
+  bot が **PR の feature branch に push する**（develop に直 push しない）。
 - bot の baseline 変更は **既存 PR の diff の一部** として PR comment / files changed に表示され、
   user (= 自分) が PR 上で目視確認可能。
 - workflow には `if: github.ref != 'refs/heads/develop' && !main` で default branch 上での
-  `workflow_dispatch` 誤 trigger を no-op にする二次 safety がある。
+  `workflow_dispatch` 誤 trigger を no-op にする二次 safety があり、タグからの起動も no-op にする。
 
 → bot は review pipeline を bypass せず、user 通常 PR review (7.2 章のフロー) に乗っている。
 solo dev で必要なのは **「VRT PR comment が出た PR は merge 前に必ず diff 目視」という運用規律**であって、

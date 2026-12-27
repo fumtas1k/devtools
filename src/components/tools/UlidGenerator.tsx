@@ -58,13 +58,7 @@ function UlidInspector() {
         onSampleClick={() => setInput(ULID_SAMPLE)}
         headerRight={
           input !== '' && (
-            <ClearButton
-              onClick={() => {
-                setInput('');
-                // ボタンが消えてもキーボード操作の位置を失わないよう入力欄へ戻す
-                document.getElementById('ulid-inspect-input')?.focus();
-              }}
-            />
+            <ClearButton onClick={() => setInput('')} focusAfterClearId="ulid-inspect-input" />
           )
         }
       />

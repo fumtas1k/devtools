@@ -270,7 +270,7 @@ export function JwtGeneratorTool() {
 
       {(payloadText || key || alg !== 'HS256' || headerText !== formatHeader('HS256')) && (
         <div className="flex justify-end">
-          <ClearButton onClick={clear} />
+          <ClearButton onClick={clear} focusAfterClearId="jwt-gen-payload" />
         </div>
       )}
     </div>

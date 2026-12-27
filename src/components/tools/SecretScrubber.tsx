@@ -144,6 +144,7 @@ export function SecretScrubberTool() {
             onClick={() => {
               setInput('');
             }}
+            focusAfterClearId="secret-scrubber-input"
           />
         </div>
       )}

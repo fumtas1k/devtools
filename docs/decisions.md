@@ -6290,3 +6290,16 @@ JWT デコーダー（閲覧・検証側）の対として、テスト用トー�
 - **読み上げ**: `FileDropZone` の説明とヒントは input の `aria-describedby` に結び付け、ボタン名が一律「ファイルを選択」でも何のファイルか・上限が伝わるようにした。
 - **ドロップを新たに受け付けるツール**: ハッシュ計算・文字コード変換・Base64 エンコード・QR リーダー・QR チケットの検証は、これまでボタンからの選択だけだった。ドロップしたファイルも選択と同じ検証（サイズ・種類）を通る。
 - **影響**: 対象ツールの見た目が変わるため VRT 基準画像（PC・スマホ）の更新が要る。E2E のロケーターは新しい文言に合わせた。
+
+## [213] VRT baseline の生成と push を別 job に分ける
+
+**2026-12-27 | ステータス: 採用 | 関連: [#1041](https://github.com/fumtas1k/devtools/issues/1041)**
+
+- **背景**: `update-visual-baseline.yml` は checkout の認証情報を残さない（[193] の `persist-credentials: false`）が、同じ job の中で `npm ci`・build・playwright が依存コードを実行したあと、最後の step で token を使って commit / push していた。悪意ある依存が `.git/hooks` や git config（`url.*.insteadOf` 等）を書き換えると、その push で token を外へ送れる。
+- **決定**: job を 2 つに分ける。
+  - `update-baseline`（`contents: read`）: 従来どおり生成し、PNG を artifact（保持 1 日）で渡す。生成元の commit SHA を出力する。
+  - `push-baseline`（`contents: write`）: npm・build・playwright を動かさず、使う action は checkout と download-artifact だけ。生成元の SHA を checkout し、artifact が直下の通常ファイル・拡張子 `.png`・PNG シグネチャ・名前に制御文字なし・10MB 以下であることを確かめてから反映する（日本語のファイル名があるため ASCII には限らない）。git は `GIT_CONFIG_GLOBAL=/dev/null`・`GIT_CONFIG_NOSYSTEM=1` に加え、`GIT_CONFIG_COUNT` で `core.hooksPath=/dev/null`・`core.fsmonitor=false` を step 内の全 git 呼び出しに効かせ、commit / push に `--no-verify` を付ける（job が分かれたので hooks の書き換えは届かないが、緩和策として残す）。
+- **起動条件**: 両 job に `github.ref_type == 'branch'` を足し、タグから起動したときにタグ名のブランチを作らない。
+- **検知**: `tests/meta/update-visual-baseline-split.test.ts` が、push job 以外の書き込み権限、push job での npm 等の実行と許可外の action、ブランチ条件の欠落を検出する（陽性対照つき）。artifact の検査は、正常（日本語名を含む）・非 PNG 拡張子・偽 PNG・サブディレクトリ・シンボリックリンク・隠しファイル・空・制御文字を含む名前・10MB 超をローカルで確かめた。
+- **残る点（対応しない）**: 生成 job の `setup-node` の `cache: npm` は依存コードの実行後に保存されるため、同じブランチの npm キャッシュは汚せる。ブランチ単位のキャッシュは develop / main から参照されず、npm も lockfile の integrity を照合するため、生成時間を優先して残す。
+- **未確認**: workflow_dispatch はこの環境から起動できないため、実際の Actions での実行は PR ブランチでの手動起動で確かめる。
