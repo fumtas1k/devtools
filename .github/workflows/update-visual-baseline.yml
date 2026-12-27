@@ -102,17 +102,18 @@ jobs:
           path: ${{ runner.temp }}/vrt-baseline
       - name: artifact が PNG だけであることを確かめてから反映
         # 生成 job は依存コードを動かしているので、artifact の中身も信用しない。
-        # 直下の通常ファイルで、拡張子 .png・PNG のシグネチャを持つものだけを受け入れる
+        # 直下の通常ファイルで、拡張子 .png・PNG のシグネチャ・名前に制御文字なし・10MB 以下のものだけを受け入れる
+        # （既存の baseline は最大 1MB 未満。日本語のファイル名があるため ASCII には限らない）
         shell: bash
         env:
           SRC: ${{ runner.temp }}/vrt-baseline
           DEST: tests/e2e/visual-regression.spec.ts-snapshots
         run: |
           set -euo pipefail
-          bad=$(find "$SRC" -mindepth 1 -maxdepth 1 \( ! -type f -o ! -name '*.png' -o -name '.*' \) -print)
+          bad=$(find "$SRC" -mindepth 1 -maxdepth 1 \( ! -type f -o ! -name '*.png' -o -name '.*' -o -name '*[[:cntrl:]]*' -o -size +10M \) -print)
           bad+=$(find "$SRC" -mindepth 2 -print)
           if [ -n "$bad" ]; then
-            echo "::error::artifact に PNG 以外のファイル・ディレクトリ・リンクが含まれています"
+            echo "::error::artifact に受け入れられないファイル（PNG 以外・ディレクトリ・リンク・制御文字を含む名前・10MB 超）が含まれています"
             echo "$bad"
             exit 1
           fi
@@ -131,20 +132,25 @@ jobs:
           cp -f -- "$SRC"/*.png "$DEST"/
           echo "OK: ${count} 件の PNG を反映"
       - name: 変更があれば commit & push
-        # repo の hooks・利用者全体や system の git 設定を読まない（緩和策。#1041）
+        # repo の hooks・fsmonitor、利用者全体や system の git 設定を使わない（緩和策。#1041）。
+        # GIT_CONFIG_COUNT は status / add を含むこの step の全 git 呼び出しに効く
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           BRANCH: ${{ github.head_ref || github.ref_name }}
           GIT_CONFIG_GLOBAL: /dev/null
           GIT_CONFIG_NOSYSTEM: '1'
+          GIT_CONFIG_COUNT: '2'
+          GIT_CONFIG_KEY_0: core.hooksPath
+          GIT_CONFIG_VALUE_0: /dev/null
+          GIT_CONFIG_KEY_1: core.fsmonitor
+          GIT_CONFIG_VALUE_1: 'false'
         run: |
           if [ -n "$(git status --porcelain tests/e2e/visual-regression.spec.ts-snapshots/)" ]; then
             git add tests/e2e/visual-regression.spec.ts-snapshots/
-            git -c core.hooksPath=/dev/null \
-              -c user.name="github-actions[bot]" \
+            git -c user.name="github-actions[bot]" \
               -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
               commit --no-verify -m "test(vrt): visual regression baseline を CI Linux runner で再生成"
-            git -c core.hooksPath=/dev/null push --no-verify \
+            git push --no-verify \
               "https://x-access-token:${GITHUB_TOKEN}@github.com/${{ github.repository }}.git" "HEAD:refs/heads/${BRANCH}"
           else
             echo "baseline 差分なし、commit skip"

@@ -4,12 +4,13 @@ import { parse } from 'yaml';
 
 // #1041: baseline の生成（依存コードを動かす）と push（書き込み token を持つ）を別 job に分ける。
 // - 書き込み権限を持つ job は push-baseline だけ
-// - push-baseline は npm / npx / node / playwright を動かさない
+// - push-baseline は npm / npx / node / playwright を動かさず、使う action も checkout と download-artifact に限る
 // - どちらの job もブランチからの起動に限る（タグ名のブランチを作らない）
 
 const WORKFLOW_PATH = '.github/workflows/update-visual-baseline.yml';
 const PUSH_JOB = 'push-baseline';
 const DEPENDENCY_RUNNERS = /\b(npm|npx|node|pnpm|yarn|playwright)\b/;
+const PUSH_ALLOWED_ACTIONS = ['actions/checkout@', 'actions/download-artifact@'];
 
 function asRecord(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -41,9 +42,14 @@ function collectSplitViolations(workflowText: string): string[] {
     if (jobId !== PUSH_JOB) continue;
     const steps = Array.isArray(job?.steps) ? job.steps : [];
     for (const step of steps) {
-      const run = asRecord(step)?.run;
+      const record = asRecord(step);
+      const run = record?.run;
       if (typeof run === 'string' && DEPENDENCY_RUNNERS.test(run)) {
         violations.push(`${jobId}: must not run dependency code (${run.split('\n')[0]})`);
+      }
+      const uses = record?.uses;
+      if (typeof uses === 'string' && !PUSH_ALLOWED_ACTIONS.some((p) => uses.startsWith(p))) {
+        violations.push(`${jobId}: action not allowed (${uses})`);
       }
     }
   }
@@ -71,11 +77,15 @@ jobs:
       contents: write
     steps:
       - run: npm ci
+      - uses: actions/setup-node@v6
+      - uses: ./.github/actions/setup
 `;
     expect(collectSplitViolations(workflow)).toEqual([
       'update-baseline: only push-baseline may grant write',
       'update-baseline: must run only from a branch',
       'push-baseline: must not run dependency code (npm ci)',
+      'push-baseline: action not allowed (actions/setup-node@v6)',
+      'push-baseline: action not allowed (./.github/actions/setup)',
     ]);
   });
 
