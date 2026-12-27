@@ -180,7 +180,13 @@ test.describe('クリアボタン', () => {
     });
   });
   // 既存のクリアにも同じくフォーカスを戻す（issue #1108。ULID / UUID v7 の解析は各ツールの spec で確認済み）
-  const focusCases = [
+  const focusCases: {
+    name: string;
+    path: string;
+    inputId: string;
+    value: string;
+    initiallyVisible?: boolean;
+  }[] = [
     { name: 'JANコード', path: '/tools/jan-code', inputId: 'jan-input', value: '491234567890' },
     {
       name: 'JWTデコーダー',
@@ -206,13 +212,15 @@ test.describe('クリアボタン', () => {
       path: '/tools/totp-hotp',
       inputId: 'totp-secret',
       value: 'JBSWY3DPEHPK3PXP',
+      // 初期表示でサンプルのシークレットが入っているため、最初からクリアが出ている
+      initiallyVisible: true,
     },
   ];
 
   for (const c of focusCases) {
     test(`${c.name}: クリア後に入力欄へフォーカスを戻す`, async ({ browser }) => {
       await withProductionCsp(browser, c.path, async (page) => {
-        await expect(clearButton(page)).toHaveCount(0);
+        await expect(clearButton(page)).toHaveCount(c.initiallyVisible ? 1 : 0);
         const input = page.locator(`#${c.inputId}`);
         await input.fill(c.value);
         await expect(clearButton(page)).toHaveCount(1);
