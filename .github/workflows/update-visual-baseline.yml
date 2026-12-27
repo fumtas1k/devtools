@@ -12,14 +12,20 @@ on:
 permissions:
   contents: read
 
+# #1041: 依存コード（npm ci / build / playwright）を動かす生成 job と、書き込み token を持つ push job を分ける。
+# 生成 job は read 権限だけで動き、push job は npm を動かさず artifact の PNG だけを commit する。
+# 同じ job で両方を行うと、依存コードが .git/hooks や git config を書き換えて push 時の token を盗める。
 jobs:
   update-baseline:
     # default branch (develop / main) 上で誤って trigger された場合は no-op。
     # branch protection 違反を回避し、「baseline 更新は必ず PR ブランチで」を workflow レベルで強制。
-    if: github.ref != 'refs/heads/develop' && github.ref != 'refs/heads/main'
+    # タグから起動したときにタグ名のブランチを作らないよう、ブランチからの起動に限る（#1041）
+    if: github.ref_type == 'branch' && github.ref != 'refs/heads/develop' && github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
+    outputs:
+      sha: ${{ steps.source.outputs.sha }}
     # #291: Playwright 公式 image でブラウザバイナリ + OS deps を preinstalled 化し、
     # `npx playwright install --with-deps chromium` の 7 分超を撤廃。
     # tag は package.json の `@playwright/test` バージョンと一致させる
@@ -28,12 +34,16 @@ jobs:
       image: mcr.microsoft.com/playwright:v1.65.0-noble@sha256:9beb546099e11f52d62e505537914870e01a67e0e6b00ae41da4775324e73dbe
       options: --user 1001
     steps:
-      # npm ci / build / playwright で依存コードが走るため、書き込み token を checkout に残さない。
-      # push は最終 step で token を URL に明示して行う
+      # npm ci / build / playwright で依存コードが走るため、この job には書き込み token を渡さない
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.head_ref || github.ref_name }}
           persist-credentials: false
+      # push job は生成に使ったのと同じ commit に重ねる（途中でブランチが進んだら push が non-fast-forward で失敗する）
+      - name: 生成元の commit を記録
+        id: source
+        shell: bash
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
@@ -44,7 +54,7 @@ jobs:
       - name: Secret-like env var の audit (issue #255 I-2)
         # 想定 secret 命名規則 (*_KEY / *_TOKEN / *_SECRET / *_PASSWORD / *_CREDENTIAL) を
         # 持つ env var が baseline 生成 step に流れていないか early-fail check。
-        # 例外: GITHUB_TOKEN は最終 step の push に必要、RUNNER_* は GH Actions runtime 由来。
+        # 例外: GITHUB_TOKEN は push job でだけ使う（allow は従来どおり残す）、RUNNER_* は GH Actions runtime 由来。
         # baseline PNG への secret 焼き付き → git 履歴 permanent leak を防ぐ最終防御層。
         # shell: bash を明示 (Playwright container は sh がデフォルト、pipefail は bash 専用)
         shell: bash
@@ -65,17 +75,77 @@ jobs:
         run: npm run build
       - name: Visual regression baseline を再生成
         run: npx playwright test --project=visual-regression --workers=1 --update-snapshots
+      - name: 生成した baseline を artifact に渡す
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vrt-baseline
+          path: tests/e2e/visual-regression.spec.ts-snapshots/*.png
+          if-no-files-found: error
+          retention-days: 1
+
+  push-baseline:
+    needs: update-baseline
+    if: github.ref_type == 'branch' && github.ref != 'refs/heads/develop' && github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    # この job では npm・build・playwright を動かさない（依存コードを token と同じ job で実行しない）
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.update-baseline.outputs.sha }}
+          persist-credentials: false
+      - name: baseline の artifact を受け取る
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: vrt-baseline
+          path: ${{ runner.temp }}/vrt-baseline
+      - name: artifact が PNG だけであることを確かめてから反映
+        # 生成 job は依存コードを動かしているので、artifact の中身も信用しない。
+        # 直下の通常ファイルで、拡張子 .png・PNG のシグネチャを持つものだけを受け入れる
+        shell: bash
+        env:
+          SRC: ${{ runner.temp }}/vrt-baseline
+          DEST: tests/e2e/visual-regression.spec.ts-snapshots
+        run: |
+          set -euo pipefail
+          bad=$(find "$SRC" -mindepth 1 -maxdepth 1 \( ! -type f -o ! -name '*.png' -o -name '.*' \) -print)
+          bad+=$(find "$SRC" -mindepth 2 -print)
+          if [ -n "$bad" ]; then
+            echo "::error::artifact に PNG 以外のファイル・ディレクトリ・リンクが含まれています"
+            echo "$bad"
+            exit 1
+          fi
+          count=0
+          while IFS= read -r -d '' file; do
+            if [ "$(head -c 8 "$file" | od -An -tx1 | tr -d ' \n')" != "89504e470d0a1a0a" ]; then
+              echo "::error::PNG のシグネチャではありません: $file"
+              exit 1
+            fi
+            count=$((count + 1))
+          done < <(find "$SRC" -mindepth 1 -maxdepth 1 -type f -print0)
+          if [ "$count" -eq 0 ]; then
+            echo "::error::artifact に PNG がありません"
+            exit 1
+          fi
+          cp -f -- "$SRC"/*.png "$DEST"/
+          echo "OK: ${count} 件の PNG を反映"
       - name: 変更があれば commit & push
+        # repo の hooks・利用者全体や system の git 設定を読まない（緩和策。#1041）
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           BRANCH: ${{ github.head_ref || github.ref_name }}
+          GIT_CONFIG_GLOBAL: /dev/null
+          GIT_CONFIG_NOSYSTEM: '1'
         run: |
           if [ -n "$(git status --porcelain tests/e2e/visual-regression.spec.ts-snapshots/)" ]; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add tests/e2e/visual-regression.spec.ts-snapshots/
-            git commit -m "test(vrt): visual regression baseline を CI Linux runner で再生成"
-            git push "https://x-access-token:${GITHUB_TOKEN}@github.com/${{ github.repository }}.git" "HEAD:refs/heads/${BRANCH}"
+            git -c core.hooksPath=/dev/null \
+              -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit --no-verify -m "test(vrt): visual regression baseline を CI Linux runner で再生成"
+            git -c core.hooksPath=/dev/null push --no-verify \
+              "https://x-access-token:${GITHUB_TOKEN}@github.com/${{ github.repository }}.git" "HEAD:refs/heads/${BRANCH}"
           else
             echo "baseline 差分なし、commit skip"
           fi
