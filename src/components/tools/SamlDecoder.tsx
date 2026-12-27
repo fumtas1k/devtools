@@ -654,6 +654,7 @@ export function SamlDecoderTool() {
               setSpEntityId('');
               setXmlView('raw');
             }}
+            focusAfterClearId="saml-input"
           />
         </div>
       )}
