@@ -658,7 +658,7 @@ export function TotpHotpGeneratorTool() {
 
       {secretBase32 && (
         <div className="flex justify-end">
-          <ClearButton onClick={handleClear} />
+          <ClearButton onClick={handleClear} focusAfterClearId="totp-secret" />
         </div>
       )}
     </div>

@@ -304,6 +304,7 @@ export function JwtDecoderTool() {
               setSecretKey('');
               setSigStatus('unchecked');
             }}
+            focusAfterClearId="jwt-input"
           />
         </div>
       )}

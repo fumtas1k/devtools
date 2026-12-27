@@ -184,13 +184,7 @@ function UuidInspector() {
         onSampleClick={() => setInput(UUID_SAMPLE)}
         headerRight={
           input !== '' && (
-            <ClearButton
-              onClick={() => {
-                setInput('');
-                // ボタンが消えてもキーボード操作の位置を失わないよう入力欄へ戻す
-                document.getElementById('uuid-inspect-input')?.focus();
-              }}
-            />
+            <ClearButton onClick={() => setInput('')} focusAfterClearId="uuid-inspect-input" />
           )
         }
       />
