@@ -195,7 +195,7 @@ describe('session-install.sh: enabledPlugins 自動 install（web 限定）', ()
   it('plugin install が stdin を消費しても後続 plugin を順に install する', () => {
     writeFileSync(
       join(binDir, 'claude'),
-      '#!/bin/sh\necho "$3" >>plugin-install-log\ncat >/dev/null\n'
+      '#!/bin/sh\necho "$3" >>plugin-install-log\ncat >>stdin-log\n'
     );
     writeSettings(dir, {
       'first@marketplace': true,
@@ -203,7 +203,17 @@ describe('session-install.sh: enabledPlugins 自動 install（web 限定）', ()
       'second@marketplace': true,
       'third@marketplace': true,
     });
-    runHook(dir, binDir, { CLAUDE_CODE_REMOTE: 'true' });
+    execFileSync('bash', [scriptPath], {
+      cwd: dir,
+      input: 'hook の入力',
+      env: {
+        ...process.env,
+        CLAUDE_CODE_REMOTE: 'true',
+        PATH: `${binDir}:${process.env.PATH ?? ''}`,
+      },
+    });
+    // hook の stdin（イベントの JSON）を CLI に渡さない
+    expect(readFileSync(join(dir, 'stdin-log'), 'utf8')).toBe('');
     expect(installedPlugins(dir)).toEqual([
       'first@marketplace',
       'second@marketplace',
@@ -248,6 +258,32 @@ describe('session-install.sh: enabledPlugins 自動 install（web 限定）', ()
         'warn: plugin install failed: context7@claude-plugins-official（後続の処理を続行します）\n'
     );
   });
+
+  // 陽性対照: 応答しない install は打ち切り、残りの plugin と Playwright の準備へ進む（#627）。
+  // 上限がない実装に当てると、sleep が終わるまで待ったあと警告が出ず fail する。
+  it('応答しない plugin install を打ち切って警告し、後続の処理へ進む', () => {
+    // SIGTERM を無視する CLI と、その子プロセス（stderr のパイプを握ったまま残る）も止める。
+    // 子が残ると、パイプが閉じるまで runHookCapture が戻らず所要時間の確認で fail する。
+    writeFileSync(
+      join(binDir, 'claude'),
+      '#!/bin/sh\ntrap "" TERM\necho "$3" >>plugin-install-log\n' +
+        '[ "$3" = "hang@marketplace" ] && sleep 12 && sleep 12\nexit 0\n'
+    );
+    writeFileSync(join(binDir, 'npx'), '#!/bin/sh\necho "$*" >>npx-log\n');
+    writeSettings(dir, { 'hang@marketplace': true, 'next@marketplace': true });
+    const started = performance.now();
+    const r = runHookCapture(dir, binDir, {
+      CLAUDE_CODE_REMOTE: 'true',
+      PLUGIN_INSTALL_TIMEOUT_MS: '1000',
+    });
+    expect(performance.now() - started).toBeLessThan(10_000);
+    expect(r.status).toBe(0);
+    expect(installedPlugins(dir)).toEqual(['hang@marketplace', 'next@marketplace']);
+    expect(r.stderr).toBe(
+      'warn: plugin install timed out: hang@marketplace（1 秒で打ち切り、後続の処理を続行します）\n'
+    );
+    expect(readFileSync(join(dir, 'npx-log'), 'utf8')).toContain('playwright install chromium');
+  }, 40_000);
 
   // 陽性対照: settings.json が malformed JSON なら warn を stderr に出して hook は exit 0 で継続する。
   // 旧実装（node の stderr を 2>/dev/null で握りつぶす）に当てると warn が観測できず fail する。
