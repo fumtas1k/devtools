@@ -301,7 +301,9 @@ test.describe('QRコード生成（production CSP 適用）', () => {
       await withProductionCsp(browser, '/tools/qr-code', async (page) => {
         await page.getByLabel('テキスト / URL').fill(text);
         const container = page.getByTestId('qr-code-container');
-        await expect(container.locator('svg[role="img"] > title')).toHaveText(`QRコード: ${text}`);
+        await expect(
+          container.getByRole('img', { name: `QRコード: ${text}`, exact: true })
+        ).toBeVisible();
         await expect(container.locator('svg')).toHaveCount(1);
       });
     });
