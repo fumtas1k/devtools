@@ -30,9 +30,15 @@ fi
 
 # 条件を満たす remote セッションでは、enabledPlugins の有効かつ妥当な名前に install を試行する。
 # 失敗時は警告し、後続の処理を続行する。install の試行は登録やロードの成功を意味しない。
+# 1 件ごとに上限時間を置く。応答しない install が 1 件あると、同期 hook の既定上限（600 秒）で
+# hook 全体が止まり、残りの plugin と Playwright の準備まで失われるため（#627）。
+# macOS には timeout コマンドがないので、node の spawnSync で打ち切る。
 # 実行条件と環境ごとの扱い: docs/setup/plugins.md
 if [ "${CLAUDE_CODE_REMOTE:-}" = "true" ] && [ -f .claude/settings.json ] && command -v claude >/dev/null 2>&1; then
   node -e '
+    const { spawnSync } = require("child_process");
+    // 正常な install は数秒で終わる。環境変数での上書きはテスト用。
+    const timeout = Number(process.env.PLUGIN_INSTALL_TIMEOUT_MS) || 60000;
     let s;
     try {
       s = JSON.parse(require("fs").readFileSync(".claude/settings.json", "utf8"));
@@ -48,11 +54,18 @@ if [ "${CLAUDE_CODE_REMOTE:-}" = "true" ] && [ -f .claude/settings.json ] && com
         console.error("warn: 不正な形式のプラグイン名をスキップします: " + name);
         continue;
       }
-      console.log(name);
+      const r = spawnSync("claude", ["plugin", "install", name], {
+        stdio: ["ignore", "inherit", "inherit"],
+        timeout,
+        killSignal: "SIGKILL",
+      });
+      if (r.error?.code === "ETIMEDOUT") {
+        console.error(`warn: plugin install timed out: ${name}（${timeout / 1000} 秒で打ち切り、後続の処理を続行します）`);
+      } else if (r.status !== 0) {
+        console.error("warn: plugin install failed: " + name + "（後続の処理を続行します）");
+      }
     }
-  ' | while IFS= read -r plugin; do
-    claude plugin install "$plugin" </dev/null || echo "warn: plugin install failed: $plugin（後続の処理を続行します）" >&2
-  done
+  '
 fi
 
 # Claude Code on the web 限定: E2E / スクリーンショット用の Playwright Chromium を確保する。

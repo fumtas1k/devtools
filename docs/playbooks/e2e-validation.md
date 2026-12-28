@@ -35,7 +35,7 @@
 
 再調査の入口は `rg -n 'timeout|setTimeout|test\.slow|setDefault' tests/e2e playwright.config.ts`。ブラウザ内の `setTimeout`、固定待機、Playwright の上限は区別する。以下は静的な用途分類であり、値の妥当性を計測で証明したものではない。
 
-| 分類・該当 spec / helper                                                                              | 現状と残作業（#193）                                                                                                                                                            |
+| 分類・該当 spec / helper                                                                              | 現状                                                                                                                                                                            |
 | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | test 全体: `filename-sanitize` / `qr-reader` / `qr-ticket`                                            | 30s の再指定は現在の既定と同値。延長ではない。削除は今回行わない                                                                                                                |
 | test 全体: `char-count`                                                                               | 大量入力の実 worker 起動・差し替え・クリアを行う 1 件が 60s。操作と worker 終了には別途 5s 未満の検証がある。全体 60s の数値根拠は再計測が必要                                  |
@@ -44,7 +44,7 @@
 | 既定と同じ 5s の assertion / poll                                                                     | `totp-hotp`、`secret-scrubber`、`clipboard-inspector`、CSP / hydration の gate spec、CSR / char-count の一部。冗長指定と検証意図を区別する（例: gate は違反を観測する陽性対照） |
 | 短い assertion: `json-csv` / `mcp-config-inspector`                                                   | 2–3s。`json-csv` の 3s は 300ms debounce に対する余裕とコメント済み。他の数値も同じ理由とは断定できない                                                                         |
 | action / wait: `touch-targets` / `char-count`                                                         | touch-targets は準備クリック 2s と準備後要素待ち 5s、char-count は応答性を検証する操作 5s。assertion の既定 5s と役割が異なる                                                   |
-| ゼロ件の assertion / poll: `config-converter` / `csp-and-evaluation`                                  | 500ms / 1s。条件が最初から成立すれば即成功するため、「その時間ずっと現れない」の証明にはならない。観測窓の設計・陽性対照は #193 の残作業                                        |
+| ゼロ件の assertion / poll: `config-converter` / `csp-and-evaluation`                                  | 500ms / 1s。条件が最初から成立すれば即成功するため、「その時間ずっと現れない」の証明にはならない。この形を不在の証明に使わない                                                  |
 
 例外を見直す際は、待つ状態・遅延の原因・数値の根拠をコメントに残すか、意味が伝わる定数へ切り出す案をレビューする。まず web-first assertion で目的の結果を観測できるかを確認し、timeout の増加だけで flake の修正としない。
 
@@ -64,14 +64,16 @@ hydration ヘルパーは `astro-island` 配下の**いずれか**の要素に `
 
 代替候補は対象コンポーネントの effect で立てる `data-hydrated="true"` と、その対象への locator assertion。SSR 時は立てず、遅延 hydration / 複数 island / ハンドラが未登録のケースで早期成功しない陽性対照が必要になる。単なる可視性チェックでは SSR DOM と区別できない。Astro 7.3.3 / `@astrojs/react` 6.0.6 の実経路を使い React commit を保留すると、`astro:hydrate` と `ssr` 属性除去が操作準備より先に発生した。診断用 effect sentinel の解除後は対象 Base64 の変換が成功したが、全 island / effect / 非同期処理の完了を一般保証するものではない。詳細と診断の build 依存は [navigation 手動診断](../../tests/diagnostics/README.md) を参照。
 
-| #193 のチェック項目                              | この文書更新での状態                                                                                            |
-| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| (a) action / navigation timeout のグローバル明示 | **deferred**: 未指定の実効値 0 を記録。有限値の導入は既存の時間予算を変えるため別途判断。設定自体の明示は未実施 |
-| (b) server / test timeout の関係                 | **done**: 環境別の実値と別予算であることを記録                                                                  |
-| (c) `goto` 横展開判断                            | **partial**: 20 spec 各1代表経路と遅延条件を比較し現行維持。各 spec の全経路・低速環境は未検証                  |
-| (d) React 非公開キー依存の解消                   | **partial**: 実 React 経路の公開 signal と診断用 effect を比較。製品への sentinel 導入・helper 置換は未実施     |
+#### 方針（2026-12-28 に確定、#193）
 
-個別例外の全件の数値根拠確定と規約の必須化も未完了。残作業は [#193](https://github.com/fumtas1k/devtools/issues/193) で追跡し、この文書更新だけでは Issue を閉じない。
+develop の直近 100 回の `Test` は成功 92・取り消し 8・失敗 0（CI は 1 回まで retry する）で、develop では待機が原因の失敗は起きていない。推測で時間予算や待機方式を変えず、次を維持する。
+
+- **action / navigation の上限は設定しない**: test の 30 秒が上限になる。別の上限を足すと、遅い CI で正常な操作まで落とす値を選ぶことになる。
+- **`page.goto` は既定の `load` のまま**: 20 spec の比較では、`domcontentloaded` に変えても操作の準備を保証しなかった。
+- **hydration の検出は `__react*` キーのまま**: React がキー名を変えると、待機を使うテストがまとめて timeout するため、黙って素通りはしない。React の更新 PR でこの形の失敗が出たら、上の代替候補（effect で立てる目印）へ置き換える。
+- **個別の timeout を新しく書くときは、理由をコメントに残す**: 既定より長い（または短い）値が要る処理を書く。既定と同じ値は書かない。既存の値は、その spec を触るときに見直す。
+
+見直すのは、CI で待機が原因の失敗が繰り返し起きたとき。失敗ログを添えて新しい Issue を立てる。
 
 ---
 

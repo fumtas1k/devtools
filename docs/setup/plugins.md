@@ -1,6 +1,6 @@
 # Setup: Claude Code プラグインガイド
 
-**いつ読むか**: 新環境のセットアップ時、またはプラグインが使えない時。公式資料の確認日: 2026-11-08。
+**いつ読むか**: 新環境のセットアップ時、またはプラグインが使えない時。公式資料の確認日: 2026-11-08、cloud の実機確認日: 2026-12-28。
 
 `.claude/settings.json` の `enabledPlugins` は次の 2 件を宣言している。
 
@@ -21,9 +21,20 @@ superpowers 由来の skill は `receiving-code-review` と `systematic-debuggin
 
 `.claude/scripts/session-install.sh` は `package-lock.json` が存在し、`CLAUDE_CODE_REMOTE=true`、`.claude/settings.json` が存在、かつ `claude` コマンドが利用可能な場合、`enabledPlugins` の truthy かつ名前形式が妥当な各項目に `claude plugin install` を試行する。設定 JSON の解析失敗や不正な名前は警告してスキップし、install 失敗も警告して続行する。CLI の既定 install scope は user（[CLI リファレンス](https://code.claude.com/docs/en/plugins/cli-reference#plugin-install)）。hook が適用されないセッションや条件不成立時には試行されない。
 
-**install の試行は、登録・Skill ロード・MCP 接続や疎通の成功を意味しない。** `tests/meta/session-install.test.ts` の fake `claude` はフックの分岐を検証するもので、実機の成功を証明しない。2026-06 の Claude Code 2.1.173 での成功記録（decisions [106]）後にも反映されないケースがあった（[108]）。現在の fresh / resume セッションでの登録、reload、MCP 疎通は未検証で、#206 で追跡する。hook の install timeout は #627 で追跡する。
+1 件の install は 60 秒で打ち切り、警告して次へ進む（#627）。
 
-cloud で使えない場合は、まずセッション種別と上記の実行条件、hook の警告、marketplace 解決と install の結果を確認する。成功を仮定せず、実際の登録・ロード状態と MCP の疎通をそれぞれ確認する。過去の context7 の 403 は [059] にある 2026-05 の環境での egress 遮断の観測であり、全 cloud 環境の現在の状態とは限らない。再検証は #205 で追跡する。
+**install の試行は、登録・Skill ロード・MCP 接続や疎通の成功を意味しない。** `tests/meta/session-install.test.ts` の fake `claude` はフックの分岐を検証するもので、実機の成功を証明しない。2026-06 の Claude Code 2.1.173 での成功記録（decisions [106]）後にも反映されないケースがあった（[108]）。
+
+### cloud での確認結果（2026-12-28、#205 / #206）
+
+project の thread（Claude Code 2.1.358、devtools だけの構成、新規セッション）で確かめた。
+
+- SessionStart hook は動かなかった（開始時に `node_modules` がない）。`claude plugin list` に出るのは claude.ai から同期されたプラグインだけで、repo が宣言した 2 件はない。上の公式仕様どおり。
+- `claude plugin install context7@claude-plugins-official` 自体は、空の設定フォルダで marketplace の追加を含めて約 2 秒で成功した。
+- `context7.com` / `mcp.context7.com` への直接の接続は、環境の通信許可リストにないため proxy に 403 で拒否された。
+- claude.ai のコネクタとして追加した Context7 は、この状態でも呼び出しに成功した。
+
+**cloud で Context7 を使うときは、claude.ai のコネクタを追加する。** repo 側のプラグイン宣言と hook は、ローカルと、repo の hook が適用される単一 repo のセッションのために残す。後者とローカルの各画面は今回確かめていない。使えないときは、セッション種別、hook の警告、`claude plugin list`、MCP の実際の呼び出しを順に確認する。
 
 関連 upstream issue のクローズはいずれも修正の証拠ではない。[#23737](https://github.com/anthropics/claude-code/issues/23737#issuecomment-3876406138) は #19275 の duplicate、[#17832](https://github.com/anthropics/claude-code/issues/17832#issuecomment-4158510041) と [#19275](https://github.com/anthropics/claude-code/issues/19275#issuecomment-3972035074) は stale による not planned で閉じられた。
 

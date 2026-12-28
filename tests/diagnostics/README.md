@@ -8,7 +8,7 @@
 
 HTML report、trace、添付は次の実行で上書きされうるため必要に応じて退避する。worker の強制終了などでは summary や添付の保存は保証されない。この記録だけで特定の失敗原因を確定するものではない。
 
-`load` は画像待ちで navigation を長引かせうるが、`domcontentloaded` への一律変更だけでは React の操作準備を保証できない。今回の部分対応は比較用の手動診断と結果の記録に限定し、既存の `withProductionCsp` / `waitForReactHydration` / timeout / 通常 CI を維持する。[#193](https://github.com/fumtas1k/devtools/issues/193) は閉じない。
+`load` は画像待ちで navigation を長引かせうるが、`domcontentloaded` への一律変更だけでは React の操作準備を保証できない。今回の部分対応は比較用の手動診断と結果の記録に限定し、既存の `withProductionCsp` / `waitForReactHydration` / timeout / 通常 CI を維持する。この診断を受けた最終方針は `docs/playbooks/e2e-validation.md` 0.3 章にある。
 
 ## 再実行
 
@@ -79,7 +79,7 @@ npx playwright test --config tests/diagnostics/navigation.config.ts --grep '遅�
 - 画像と無関係な変換では `domcontentloaded` + hydration + 目的の結果 assertion が候補。ただし、遅いリソースが実際の失敗原因かをログで確認してから spec ごとに判断する（#193 (c)）。
 - QR 読取・QR チケットの画像から canvas への描画は既存の `Image.onload` / エラー処理、PNG 生成やダウンロードは生成結果・保存完了を待つ。ページの `load` で操作後に生成される画像や download の完了は保証されない。
 - リンクの CSS 検証・モバイル drawer は computed style / 開閉状態、クリップボードは結果やフィードバックをそれぞれ確認する。フォント・レイアウトを比較する場合は目的に応じた font / 描画完了待ちも別途検討する（#193 (c)）。
-- グローバル action / navigation timeout の明示は #193 (a)、React 非公開キー依存の解消は #193 (d) で追跡する。診断は既存 helper を使用し、代替方式の採用を決めない。
+- グローバル action / navigation timeout と React 非公開キー依存は現状維持と決めた（`docs/playbooks/e2e-validation.md` 0.3 章）。診断は既存 helper を使用し、代替方式の採用を決めない。
 
 ## 20 spec の代表経路と現行維持の判断（#193 (c)）
 
@@ -116,4 +116,4 @@ npx playwright test --config tests/diagnostics/navigation.config.ts --grep '遅�
 
 Astro 7.3.3 は hydrator 呼び出しを await 後に `ssr` を除去し `astro:hydrate` を発火するが、`@astrojs/react` 6.0.6 は `startTransition` の React commit を待たず戻る。実 Base64 component と同じ React chunk を使う診断専用 wrapper で、公開 `React.use(Promise)` により commit を保留し、公開 `useEffect` で対象 commit の sentinel を付けた。3 回とも、保留中に event 発火・`ssr` 不在となる一方、effect 未実行・入力後の変換結果は空だった。現行 helper と同じ非公開キー predicate のその瞬間の値は false。解除後は別 test で effect と既存 helper、実変換結果を確認した。
 
-検知能力の確認として barrier を一時的に無効化し、effect 完了後に未commit assertion が fail することを確認、元に戻して成功させた。これは **対象 wrapper / Base64 の実 React 経路に限る**。effect sentinel は全 island、全 effect、非同期処理の完了を一般保証しない。wrapper の実 component と React chunk の抽出は build のファイル名・minified export に依存し、検出できないと診断は失敗する。これは製品 helper へ minified alias を採用する提案ではない。React 非公開キー依存の実運用置換は未完であり、現行 helper を維持する。
+検知能力の確認として barrier を一時的に無効化し、effect 完了後に未commit assertion が fail することを確認、元に戻して成功させた。これは **対象 wrapper / Base64 の実 React 経路に限る**。effect sentinel は全 island、全 effect、非同期処理の完了を一般保証しない。wrapper の実 component と React chunk の抽出は build のファイル名・minified export に依存し、検出できないと診断は失敗する。これは製品 helper へ minified alias を採用する提案ではない。現行 helper を維持する（方針は `docs/playbooks/e2e-validation.md` 0.3 章）。
