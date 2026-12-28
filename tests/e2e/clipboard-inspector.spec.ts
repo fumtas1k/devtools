@@ -177,6 +177,8 @@ test.describe('クリップボードインスペクタ', () => {
     await expect(page.getByText('text/plain', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'クリア' }).click();
     await expect(page.getByText('text/plain', { exact: true })).toBeHidden();
+    // 結果ごとボタンが消えるので、フォーカスを受付領域へ戻す（#1123）
+    await expect(page.getByRole('textbox', { name: /貼り付け受付領域/ })).toBeFocused();
   });
 
   test('受付領域は contenteditable だがタイピングによる編集は阻止される（issue #636 編集ガード）', async ({

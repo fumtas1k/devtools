@@ -19,6 +19,23 @@ test.describe('ダミーテキスト生成（production CSP 適用）', () => {
     });
   });
 
+  test('クリアすると結果が消え、文字数の欄へフォーカスが戻る（CSP 違反なし）', async ({
+    browser,
+  }) => {
+    await withProductionCsp(browser, '/tools/dummy-text', async (page) => {
+      const result = page.getByText(/\d+ 文字$/);
+      await expect(result).toBeVisible();
+
+      await page.getByRole('button', { name: 'クリア' }).click();
+      await expect(result).toHaveCount(0);
+      // 結果ごとボタンが消えるので、フォーカスを文字数の欄へ戻す（#1123）
+      await expect(page.getByLabel('文字数')).toBeFocused();
+      // 欄から離れても、値を変えていなければ作り直さない
+      await page.keyboard.press('Tab');
+      await expect(result).toHaveCount(0);
+    });
+  });
+
   test('文字数を変更すると指定文字数のテキストが生成される（CSP 違反なし）', async ({
     browser,
   }) => {

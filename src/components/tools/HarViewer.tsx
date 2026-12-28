@@ -115,6 +115,7 @@ export function HarViewer() {
         description="HAR ファイルをドラッグ&ドロップ、または選択"
         accept=".har,.json,application/json"
         onFile={(f) => void handleFile(f)}
+        inputId="har-file-input"
         hint="ファイルはブラウザ外に送信されません（最大 25MB）。大きな HAR はサニタイズに時間がかかりますが、Web Worker で処理するため画面は固まりません（進捗を表示します）。"
       />
 
@@ -199,7 +200,7 @@ export function HarViewer() {
               disabled={busy}
               label="サニタイズ済み HAR をダウンロード"
             />
-            <ClearButton onClick={handleReset} />
+            <ClearButton onClick={handleReset} focusAfterClearId="har-file-input" />
           </div>
         </>
       )}

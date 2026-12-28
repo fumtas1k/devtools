@@ -104,7 +104,8 @@ test.describe('ULID生成（production CSP 適用）', () => {
       await page.getByRole('button', { name: '生成' }).click();
       await expect(page.getByText('10 件生成')).toBeVisible();
 
-      await page.getByRole('button', { name: 'クリア' }).click();
+      // キーボードで押しても、移った先の欄の Enter で作り直されない
+      await page.getByRole('button', { name: 'クリア' }).press('Enter');
       await expect(page.locator('table')).toHaveCount(0);
       // 一覧ごとボタンが消えるので、フォーカスを生成数の欄へ戻す（#1123）
       await expect(page.getByLabel('生成数')).toBeFocused();
