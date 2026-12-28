@@ -129,6 +129,18 @@ test.describe('HAR ビューア', () => {
     await expect(page.getByRole('button', { name: '前へ' })).toHaveCount(0);
   });
 
+  test('クリアすると結果が消え、ファイル選択へフォーカスが戻る', async ({ page }) => {
+    await openHarViewer(page);
+    await uploadHar(page, buildTestHar(1));
+    const entry = page.getByRole('button', { name: /\/api\/item\/0$/ });
+    await expect(entry).toBeVisible();
+
+    await page.getByRole('button', { name: 'クリア' }).click();
+    await expect(entry).toHaveCount(0);
+    // 結果ごとボタンが消えるので、フォーカスをファイル選択へ戻す（#1123）
+    await expect(page.getByLabel('ファイルを選択')).toBeFocused();
+  });
+
   test('entry クリックで詳細パネルにそのリクエストが表示される', async ({ page }) => {
     await openHarViewer(page);
 
@@ -614,6 +626,7 @@ test.describe('HAR ビューア', () => {
     await page.getByRole('button', { name: /Cookie/ }).click();
     await expect(page.getByText(/操作開始からの経過時間: 0 秒/)).toBeVisible();
     await page.getByRole('button', { name: 'キャンセル' }).click();
+    await expect(page.getByLabel('ファイルを選択')).toBeFocused();
     await expect(page.getByRole('button', { name: 'サニタイズ済み HAR をコピー' })).toHaveCount(0);
     await page.waitForTimeout(2700);
     await expect(page.getByRole('button', { name: 'サニタイズ済み HAR をコピー' })).toHaveCount(0);

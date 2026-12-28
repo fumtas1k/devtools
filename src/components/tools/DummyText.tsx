@@ -177,7 +177,7 @@ export function DummyTextTool() {
             <span className="body-emphasis text-default">{result.length} 文字</span>
             <div className="flex items-center gap-2">
               <CopyButton text={result} label="コピー" />
-              <ClearButton onClick={() => setResult('')} />
+              <ClearButton onClick={() => setResult('')} focusAfterClearId="dummy-length" />
             </div>
           </div>
           <div className="px-4 py-4 bg-default">
