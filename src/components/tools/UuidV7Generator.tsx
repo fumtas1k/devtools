@@ -318,6 +318,7 @@ export function UuidV7GeneratorTool() {
                       setRows([]);
                       setSelectedIndex(null);
                     }}
+                    focusAfterClearId="uuid-count"
                   />
                 </div>
               </>

@@ -211,6 +211,8 @@ test.describe('UUID v7 生成（production CSP 適用）', () => {
       await page.getByRole('button', { name: 'クリア' }).click();
       await expect(page.getByText('0 件生成')).not.toBeVisible();
       await expect(page.locator('table')).not.toBeVisible();
+      // 一覧ごとボタンが消えるので、フォーカスを生成数の欄へ戻す（#1123）
+      await expect(page.getByLabel('生成数')).toBeFocused();
       await expect(page.getByText('フィールド分解', { exact: true })).not.toBeVisible();
     });
   });

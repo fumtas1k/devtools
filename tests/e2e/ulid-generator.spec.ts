@@ -97,6 +97,20 @@ test.describe('ULID生成（production CSP 適用）', () => {
     });
   });
 
+  test('生成結果をクリアすると一覧が消え、生成数の欄へフォーカスが戻る（CSP 違反なし）', async ({
+    browser,
+  }) => {
+    await withProductionCsp(browser, '/tools/ulid-generator', async (page) => {
+      await page.getByRole('button', { name: '生成' }).click();
+      await expect(page.getByText('10 件生成')).toBeVisible();
+
+      await page.getByRole('button', { name: 'クリア' }).click();
+      await expect(page.locator('table')).toHaveCount(0);
+      // 一覧ごとボタンが消えるので、フォーカスを生成数の欄へ戻す（#1123）
+      await expect(page.getByLabel('生成数')).toBeFocused();
+    });
+  });
+
   test('既存の ULID を解析してタイムスタンプを表示する（CSP 違反なし）', async ({ browser }) => {
     await withProductionCsp(browser, '/tools/ulid-generator', async (page) => {
       const input = page.getByRole('textbox', { name: 'ULID', exact: true });
