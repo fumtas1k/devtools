@@ -626,6 +626,7 @@ test.describe('HAR ビューア', () => {
     await page.getByRole('button', { name: /Cookie/ }).click();
     await expect(page.getByText(/操作開始からの経過時間: 0 秒/)).toBeVisible();
     await page.getByRole('button', { name: 'キャンセル' }).click();
+    await expect(page.getByLabel('ファイルを選択')).toBeFocused();
     await expect(page.getByRole('button', { name: 'サニタイズ済み HAR をコピー' })).toHaveCount(0);
     await page.waitForTimeout(2700);
     await expect(page.getByRole('button', { name: 'サニタイズ済み HAR をコピー' })).toHaveCount(0);

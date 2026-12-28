@@ -23,6 +23,7 @@ import {
 // バイト数は「処理能力の指標」ではなくメモリ確保の上限として残す。大きな HAR は
 // worker 上で時間がかかるが、処理段階を表示しメインスレッドは固まらない（issue #677）。
 const MAX_BYTES = 25 * 1024 * 1024;
+const FILE_INPUT_ID = 'har-file-input';
 
 export function HarViewer() {
   const { result, busy, progress, error, load, resanitize, reset } = useHarSanitizer();
@@ -115,7 +116,7 @@ export function HarViewer() {
         description="HAR ファイルをドラッグ&ドロップ、または選択"
         accept=".har,.json,application/json"
         onFile={(f) => void handleFile(f)}
-        inputId="har-file-input"
+        inputId={FILE_INPUT_ID}
         hint="ファイルはブラウザ外に送信されません（最大 25MB）。大きな HAR はサニタイズに時間がかかりますが、Web Worker で処理するため画面は固まりません（進捗を表示します）。"
       />
 
@@ -138,7 +139,15 @@ export function HarViewer() {
             <span role="progressbar" aria-label="処理中" className="har-busy-indicator" />
           </div>
           <ElapsedTime key={operation} />
-          <ActionButton onClick={handleReset}>キャンセル</ActionButton>
+          <ActionButton
+            onClick={() => {
+              handleReset();
+              // 押すとボタンごと消えるので、フォーカスが body に落ちないようにする
+              document.getElementById(FILE_INPUT_ID)?.focus();
+            }}
+          >
+            キャンセル
+          </ActionButton>
         </div>
       )}
 
@@ -200,7 +209,7 @@ export function HarViewer() {
               disabled={busy}
               label="サニタイズ済み HAR をダウンロード"
             />
-            <ClearButton onClick={handleReset} focusAfterClearId="har-file-input" />
+            <ClearButton onClick={handleReset} focusAfterClearId={FILE_INPUT_ID} />
           </div>
         </>
       )}
