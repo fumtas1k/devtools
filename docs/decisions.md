@@ -6309,3 +6309,9 @@ JWT デコーダー（閲覧・検証側）の対として、テスト用トー�
 - **検知**: `tests/meta/update-visual-baseline-split.test.ts` が、push job 以外の書き込み権限、push job での npm 等の実行と許可外の action、ブランチ条件の欠落を検出する（陽性対照つき）。artifact の検査は、正常（日本語名を含む）・非 PNG 拡張子・偽 PNG・サブディレクトリ・シンボリックリンク・隠しファイル・空・制御文字を含む名前・10MB 超をローカルで確かめた。
 - **残る点（対応しない）**: 生成 job の `setup-node` の `cache: npm` は依存コードの実行後に保存されるため、同じブランチの npm キャッシュは汚せる。ブランチ単位のキャッシュは develop / main から参照されず、npm も lockfile の integrity を照合するため、生成時間を優先して残す。
 - **未確認**: workflow_dispatch はこの環境から起動できないため、実際の Actions での実行は PR ブランチでの手動起動で確かめる。
+
+### 2026-12-28 追記: checkout から `github.head_ref` を外す（#879）
+
+job を分けたあと、CodeQL が生成 job に 3 件の警告（cache poisoning 2 件、untrusted checkout 1 件）を出した。checkout の `ref` にあった `github.head_ref || github.ref_name` を、PR から渡された ref とみなしたため。この workflow は手動起動だけで `github.head_ref` は常に空なので、実際に PR の ref を取り込む経路はなかった。
+
+不要な `github.head_ref` を消し、生成 job は `ref` を指定せずに起動した時点のブランチの commit を使う。起動後にブランチが進むと push は失敗するので、Re-run ではなく「Run workflow」からやり直す。手元の CodeQL 2.27.7（security-extended）で、変更前に同じ 3 件が出て、変更後は 0 件になることを確かめた。警告の無効化や query の除外はしていない。

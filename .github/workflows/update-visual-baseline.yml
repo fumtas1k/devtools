@@ -34,10 +34,11 @@ jobs:
       image: mcr.microsoft.com/playwright:v1.65.0-noble@sha256:9beb546099e11f52d62e505537914870e01a67e0e6b00ae41da4775324e73dbe
       options: --user 1001
     steps:
-      # npm ci / build / playwright で依存コードが走るため、この job には書き込み token を渡さない
+      # npm ci / build / playwright で依存コードが走るため、この job には書き込み token を渡さない。
+      # ref は指定しない（起動したブランチの commit になる）。workflow_dispatch では常に空の github.head_ref を
+      # 書くと、CodeQL が PR から渡された ref の checkout とみなす（docs/decisions.md [213]）
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.head_ref || github.ref_name }}
           persist-credentials: false
       # push job は生成に使ったのと同じ commit に重ねる（途中でブランチが進んだら push が non-fast-forward で失敗する）
       - name: 生成元の commit を記録
@@ -136,7 +137,7 @@ jobs:
         # GIT_CONFIG_COUNT は status / add を含むこの step の全 git 呼び出しに効く
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          BRANCH: ${{ github.head_ref || github.ref_name }}
+          BRANCH: ${{ github.ref_name }}
           GIT_CONFIG_GLOBAL: /dev/null
           GIT_CONFIG_NOSYSTEM: '1'
           GIT_CONFIG_COUNT: '2'

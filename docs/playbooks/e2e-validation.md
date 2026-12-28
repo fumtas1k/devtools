@@ -284,7 +284,7 @@ team 体制を前提としており、solo dev には直接適用できない。
 
 `update-visual-baseline.yml` は生成 job（read 権限で npm・playwright を動かす）と push job（npm を動かさず、artifact の PNG だけを検査して `git push`）に分かれている（`docs/decisions.md` [213]）。push は:
 
-- 生成 job が checkout した `${{ github.head_ref || github.ref_name }}` の commit に重ねて、
+- 起動した時点のブランチの commit（`github.sha`） に重ねて、
   bot が **PR の feature branch に push する**（develop に直 push しない）。
 - bot の baseline 変更は **既存 PR の diff の一部** として PR comment / files changed に表示され、
   user (= 自分) が PR 上で目視確認可能。
