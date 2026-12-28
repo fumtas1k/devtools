@@ -26,7 +26,9 @@ function generateQrSvg(text: string, errorLevel: QrErrorLevel): string | null {
     // escapeXmlText は XML で使えない制御文字も除くので、SVG 保存したファイルも
     // XML として読める (issue #1097)。
     const title = `<title>QRコード: ${escapeXmlText(text)}</title>`;
-    return svg.replace(/<svg([^>]*)>/, `<svg$1 role="img">${title}`);
+    // title は利用者の入力を含む。置換文字列に入れると `$1` や `$&` が置換パターンとして
+    // 解釈されてエスケープ後の文字列が書き換わるため、置換関数で渡す (issue #1127)。
+    return svg.replace(/<svg([^>]*)>/, (_, attrs: string) => `<svg${attrs} role="img">${title}`);
   } catch {
     return null;
   }

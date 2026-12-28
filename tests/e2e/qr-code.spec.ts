@@ -293,6 +293,21 @@ test.describe('QRコード生成（production CSP 適用）', () => {
       await expect(svg).not.toHaveAttribute('aria-label', /.*/);
     });
   });
+
+  // issue #1127: title を replace の置換文字列に埋め込むと、入力の `$1` や `$&` が置換パターンとして
+  // 解釈され、読み上げ名が壊れる。`$'` はエスケープで `$&#039;` になり `$&` として解釈される。
+  for (const text of ['price $1', 'a$&b', "a$'b", 'a$`b', '$$']) {
+    test(`「${text}」の $ を特殊扱いせず title に入れる（CSP 違反なし）`, async ({ browser }) => {
+      await withProductionCsp(browser, '/tools/qr-code', async (page) => {
+        await page.getByLabel('テキスト / URL').fill(text);
+        const container = page.getByTestId('qr-code-container');
+        await expect(
+          container.getByRole('img', { name: `QRコード: ${text}`, exact: true })
+        ).toBeVisible();
+        await expect(container.locator('svg')).toHaveCount(1);
+      });
+    });
+  }
 });
 
 for (const viewport of [
