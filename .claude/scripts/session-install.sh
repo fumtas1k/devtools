@@ -58,8 +58,16 @@ if [ "${CLAUDE_CODE_REMOTE:-}" = "true" ] && [ -f .claude/settings.json ] && com
         stdio: ["ignore", "inherit", "inherit"],
         timeout,
         killSignal: "SIGKILL",
+        // 子ごと止めるため別グループにする。hook 自体が中断された場合は install が残りうる
+        detached: true,
       });
       if (r.error?.code === "ETIMEDOUT") {
+        // claude が起動した子（git など）も、プロセスグループごと止める
+        try {
+          process.kill(-r.pid, "SIGKILL");
+        } catch {
+          // すでに全部終わっている
+        }
         console.error(`warn: plugin install timed out: ${name}（${timeout / 1000} 秒で打ち切り、後続の処理を続行します）`);
       } else if (r.status !== 0) {
         console.error("warn: plugin install failed: " + name + "（後続の処理を続行します）");

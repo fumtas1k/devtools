@@ -21,7 +21,7 @@ superpowers 由来の skill は `receiving-code-review` と `systematic-debuggin
 
 `.claude/scripts/session-install.sh` は `package-lock.json` が存在し、`CLAUDE_CODE_REMOTE=true`、`.claude/settings.json` が存在、かつ `claude` コマンドが利用可能な場合、`enabledPlugins` の truthy かつ名前形式が妥当な各項目に `claude plugin install` を試行する。設定 JSON の解析失敗や不正な名前は警告してスキップし、install 失敗も警告して続行する。CLI の既定 install scope は user（[CLI リファレンス](https://code.claude.com/docs/en/plugins/cli-reference#plugin-install)）。hook が適用されないセッションや条件不成立時には試行されない。
 
-1 件の install は 60 秒で打ち切り、警告して次へ進む（#627）。
+1 件の install は 60 秒で打ち切り、警告して次へ進む（#627。打ち切りは fake CLI で検証し、本物の `claude` が止まった状況では未確認）。
 
 **install の試行は、登録・Skill ロード・MCP 接続や疎通の成功を意味しない。** `tests/meta/session-install.test.ts` の fake `claude` はフックの分岐を検証するもので、実機の成功を証明しない。2026-06 の Claude Code 2.1.173 での成功記録（decisions [106]）後にも反映されないケースがあった（[108]）。
 

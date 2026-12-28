@@ -72,13 +72,13 @@ npx playwright test --config tests/diagnostics/navigation.config.ts --grep '遅�
 
 診断の検知能力も確認した。画像ケースの `goto` を意図的に常時 `domcontentloaded` にすると `load` の未完了検証が失敗し、遅延 React ケースの hydration 待ちを即時解決へ一時置換すると保留中の未完了検証が失敗した（各 1 件、期待した assertion failure）。両変更を復元した後の結果が上記 42 件成功である。
 
-## 横展開の判断と残作業
+## 横展開の判断
 
 上記は最初の代表診断の記録。後続の全 20 spec に対する代表経路の比較は下記を参照する。ローカル・無スロットリング・Chromium の結果から、低速端末・他ブラウザ・CI の flake 頻度改善は断定しない。
 
-- 画像と無関係な変換では `domcontentloaded` + hydration + 目的の結果 assertion が候補。ただし、遅いリソースが実際の失敗原因かをログで確認してから spec ごとに判断する（#193 (c)）。
+- 画像と無関係な変換では `domcontentloaded` + hydration + 目的の結果 assertion が候補。ただし、遅いリソースが実際の失敗原因かをログで確認してから spec ごとに判断する。
 - QR 読取・QR チケットの画像から canvas への描画は既存の `Image.onload` / エラー処理、PNG 生成やダウンロードは生成結果・保存完了を待つ。ページの `load` で操作後に生成される画像や download の完了は保証されない。
-- リンクの CSS 検証・モバイル drawer は computed style / 開閉状態、クリップボードは結果やフィードバックをそれぞれ確認する。フォント・レイアウトを比較する場合は目的に応じた font / 描画完了待ちも別途検討する（#193 (c)）。
+- リンクの CSS 検証・モバイル drawer は computed style / 開閉状態、クリップボードは結果やフィードバックをそれぞれ確認する。フォント・レイアウトを比較する場合は目的に応じた font / 描画完了待ちも使う。
 - グローバル action / navigation timeout と React 非公開キー依存は現状維持と決めた（`docs/playbooks/e2e-validation.md` 0.3 章）。診断は既存 helper を使用し、代替方式の採用を決めない。
 
 ## 20 spec の代表経路と現行維持の判断（#193 (c)）

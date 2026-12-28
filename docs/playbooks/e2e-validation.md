@@ -38,17 +38,17 @@
 | 分類・該当 spec / helper                                                                              | 現状                                                                                                                                                                            |
 | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | test 全体: `filename-sanitize` / `qr-reader` / `qr-ticket`                                            | 30s の再指定は現在の既定と同値。延長ではない。削除は今回行わない                                                                                                                |
-| test 全体: `char-count`                                                                               | 大量入力の実 worker 起動・差し替え・クリアを行う 1 件が 60s。操作と worker 終了には別途 5s 未満の検証がある。全体 60s の数値根拠は再計測が必要                                  |
+| test 全体: `char-count`                                                                               | 大量入力の実 worker 起動・差し替え・クリアを行う 1 件が 60s。操作と worker 終了には別途 5s 未満の検証がある。全体 60s の数値根拠は計測していない                                |
 | hydration: `helpers` / `csr-generator`                                                                | 共通 10s は test 予算を使い切る前の失敗検出が目的。CSR の 2 箇所は初回ロードを理由に 20s とコメント済み。ただし `goto` 後の待機であり、navigation 自体の上限は変えない          |
-| 10–15s の assertion: `csr-generator` / `qr-ticket` / `filename-sanitize` / `qr-reader` / `har-viewer` | 鍵生成・署名・画像読取・ファイル処理・結果表示が混在。処理が非同期というだけでは各数値の根拠にならず、通常の表示確認も含め個別の計測・理由追記が必要                            |
+| 10–15s の assertion: `csr-generator` / `qr-ticket` / `filename-sanitize` / `qr-reader` / `har-viewer` | 鍵生成・署名・画像読取・ファイル処理・結果表示が混在。処理が非同期というだけでは各数値の根拠にならず、その spec を触るときに理由を書く                                          |
 | 既定と同じ 5s の assertion / poll                                                                     | `totp-hotp`、`secret-scrubber`、`clipboard-inspector`、CSP / hydration の gate spec、CSR / char-count の一部。冗長指定と検証意図を区別する（例: gate は違反を観測する陽性対照） |
 | 短い assertion: `json-csv` / `mcp-config-inspector`                                                   | 2–3s。`json-csv` の 3s は 300ms debounce に対する余裕とコメント済み。他の数値も同じ理由とは断定できない                                                                         |
 | action / wait: `touch-targets` / `char-count`                                                         | touch-targets は準備クリック 2s と準備後要素待ち 5s、char-count は応答性を検証する操作 5s。assertion の既定 5s と役割が異なる                                                   |
-| ゼロ件の assertion / poll: `config-converter` / `csp-and-evaluation`                                  | 500ms / 1s。条件が最初から成立すれば即成功するため、「その時間ずっと現れない」の証明にはならない。この形を不在の証明に使わない                                                  |
+| ゼロ件の assertion / poll: `csp-and-evaluation`                                                       | 1s。条件が最初から成立すれば即成功するため、「その時間ずっと現れない」の証明にはならない。この形を不在の証明に使わない                                                          |
 
 例外を見直す際は、待つ状態・遅延の原因・数値の根拠をコメントに残すか、意味が伝わる定数へ切り出す案をレビューする。まず web-first assertion で目的の結果を観測できるかを確認し、timeout の増加だけで flake の修正としない。
 
-### 0.3 navigation / hydration の調査結果と未完了範囲
+### 0.3 navigation / hydration の調査結果と方針
 
 `page.goto` の既定は `load`。`domcontentloaded` は画像等の完了を待たないが、どちらも React のイベントハンドラ登録を保証しない。`networkidle` を操作準備完了の代用とすることも公式は推奨していない。変更時は目的の状態を assertion で検証し、必要な hydration 待ちを別途確保する（[Navigations](https://playwright.dev/docs/navigations)、[page.goto](https://playwright.dev/docs/api/class-page#page-goto)）。
 
@@ -66,14 +66,14 @@ hydration ヘルパーは `astro-island` 配下の**いずれか**の要素に `
 
 #### 方針（2026-12-28 に確定、#193）
 
-develop の直近 100 回の `Test` は成功 92・取り消し 8・失敗 0（CI は 1 回まで retry する）で、develop では待機が原因の失敗は起きていない。推測で時間予算や待機方式を変えず、次を維持する。
+develop の直近 100 回の `Test` の最終結果は、成功 92・取り消し 8（成功のうち 1 回は再実行）。この再実行は hydration 巡回が 30 秒を超えた失敗（#1032）で、timeout を延ばさず巡回を分割して直した（#1034）。推測で時間予算や待機方式を変えず、次を維持する。
 
 - **action / navigation の上限は設定しない**: test の 30 秒が上限になる。別の上限を足すと、遅い CI で正常な操作まで落とす値を選ぶことになる。
-- **`page.goto` は既定の `load` のまま**: 20 spec の比較では、`domcontentloaded` に変えても操作の準備を保証しなかった。
+- **`page.goto` は既定の `load` のまま**: `domcontentloaded` に変えても 20 spec の比較で差が出ず、遅延 React の診断ではどちらも操作の準備を保証しなかった。
 - **hydration の検出は `__react*` キーのまま**: React がキー名を変えると、待機を使うテストがまとめて timeout するため、黙って素通りはしない。React の更新 PR でこの形の失敗が出たら、上の代替候補（effect で立てる目印）へ置き換える。
 - **個別の timeout を新しく書くときは、理由をコメントに残す**: 既定より長い（または短い）値が要る処理を書く。既定と同じ値は書かない。既存の値は、その spec を触るときに見直す。
 
-見直すのは、CI で待機が原因の失敗が繰り返し起きたとき。失敗ログを添えて新しい Issue を立てる。
+CI で待機が原因の失敗が起きたら、失敗ログを添えて新しい Issue を立てる。まずテストの分割と待つ状態を見直す。
 
 ---
 
