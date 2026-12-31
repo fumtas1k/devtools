@@ -199,6 +199,7 @@ export function ClipboardInspectorTool() {
           inputMode="none" はフォーカス時のソフトキーボード表示を抑制する（実機で長押しメニューが出ない場合はこの属性を外す） */}
       <div
         ref={dropZoneRef}
+        id="clipboard-drop-zone"
         data-testid="clipboard-drop-zone"
         contentEditable
         suppressContentEditableWarning
@@ -255,6 +256,7 @@ export function ClipboardInspectorTool() {
                 setSnapshot(null);
                 setAnnouncement('クリアしました');
               }}
+              focusAfterClearId="clipboard-drop-zone"
             />
           </div>
 

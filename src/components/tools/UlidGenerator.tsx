@@ -171,7 +171,7 @@ export function UlidGeneratorTool() {
                   <div className="shrink-0">
                     <CopyButton text={allUlids} label="すべてコピー" />
                   </div>
-                  <ClearButton onClick={() => setRows([])} />
+                  <ClearButton onClick={() => setRows([])} focusAfterClearId="ulid-count" />
                 </div>
               </>
             )}
